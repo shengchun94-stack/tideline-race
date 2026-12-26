@@ -8,6 +8,7 @@ import { PERF } from './vehicle.js';
 import { spec } from './cars.js';
 
 export const TOP = 10, NAME = 12, SITE = 'https://shengchun94-stack.github.io/tideline-race/';
+const BOARDS = { hard: `潮港環線－${MAPS.hard}`, pass: MAPS.pass, drill: MAPS.drill }; // the maps with a shared ranking; 近海 and 外海 only have the player's own five
 const OLD_OK = true; // for now runs from before can be sent in from the list too. false: only straight from the finish line
 const HOME = { project: 'tideline-race', url: 'https://firestore.googleapis.com/v1/', ...(globalThis.TIDE_BOARD || {}) };
 const ROOT = `projects/${HOME.project}/databases/(default)/documents`, $ = (id) => document.getElementById(id), bad = (code) => Object.assign(new Error(code), { code });
@@ -25,8 +26,8 @@ async function ask(path, body) {
 
 export class Board {
   constructor(G) {
-    Object.assign(this, { G, map: 'normal', lists: new Map(), pick: null, turn: 0 }); this.on = WEB && !!HOME.project; const d = $('ranks'); G.saved.sent ||= {};
-    $('ranksMap').replaceChildren(...Object.entries(MAPS).map(([id, name]) => { const l = el('label'), i = el('input'); Object.assign(i, { type: 'radio', name: 'ranksMap', value: id }); i.onchange = () => this.show(id); l.append(i, el('span', name)); return l; }));
+    Object.assign(this, { G, map: 'hard', lists: new Map(), pick: null, turn: 0 }); this.on = WEB && !!HOME.project; const d = $('ranks'); G.saved.sent ||= {};
+    $('ranksMap').replaceChildren(...Object.entries(BOARDS).map(([id, name]) => { const l = el('label'), i = el('input'); Object.assign(i, { type: 'radio', name: 'ranksMap', value: id }); i.onchange = () => this.show(id); l.append(i, el('span', name)); return l; }));
     $('openRanks').onclick = () => { G.sound(); this.open(G.opt.diff); }; $('ranksClose').onclick = () => d.close(); $('resSend').onclick = () => { G.sound(); this.act?.(); }; $('ranksRename').onclick = () => this.choose(null, true);
     $('ranksForm').onsubmit = (e) => { e.preventDefault(); this.send(); }; $('ranksNo').onclick = () => this.choose(null); $('ranksWho').value = G.saved.who || ''; $('ranksGo').hidden = WEB; $('ranksList').parentElement.hidden = !WEB;
   }
@@ -41,7 +42,7 @@ export class Board {
   // The finish line. A run among the ten fastest goes on the board by itself, under the name this browser remembers. The first time there is no name yet, so it is asked for.
   async finish(run) {
     const G = this.G, turn = ++this.turn, box = $('resWorld'), here = () => turn === this.turn && G.state === 'results', line = (text, button, act) => { if (turn !== this.turn) return; $('resPlace').textContent = text; $('resSend').textContent = button; $('resSend').hidden = !button; this.act = act; box.hidden = false; };
-    box.hidden = true; if (!this.on || !run) return; const again = () => { line('正在連排行榜…', ''); this.finish(run); };
+    box.hidden = true; if (!this.on || !run || !BOARDS[run.map]) return; const again = () => { line('正在連排行榜…', ''); this.finish(run); };
     let n; try { n = this.rank(await this.top(run.map, true), run); } catch (e) { line(`${WHY[e.code] || WHY.offline}`, '再試一次', again); return; } if (n > TOP) return;
     if (tidy(G.saved.who || '')) { line(`全服第 ${n} 名！正在登榜…`, ''); try { n = (await this.submit(run, tidy(G.saved.who))).n; line(`已自動登榜！${G.saved.who} 是全服第 ${n} 名。`, '改登榜名字', () => { this.open(run.map); this.choose(null, true); }); } catch (e) { line(`${WHY[e.code] || WHY.offline}這筆還沒登榜。`, '再試一次', again); } return; }
     line(`這個成績排得進全服第 ${n} 名！`, '輸入名字登榜', () => this.open(run.map, run)); let quiet = 0; while (quiet < 4 && here()) { await new Promise((f) => setTimeout(f, 150)); quiet = Object.keys(G.keys).some((k) => !k.startsWith('t_') && G.keys[k]) ? 0 : quiet + 1; } // not while a driving key is still held: it would type into the name
@@ -50,7 +51,7 @@ export class Board {
 
   open(map, run) { this.choose(null); $('ranks').showModal(); return this.show(map, run); }
   async show(map, run) {
-    this.map = map; document.querySelectorAll('input[name=ranksMap]').forEach((i) => (i.checked = i.value === map)); this.say(''); this.choose(null);
+    if (!BOARDS[map]) map = 'hard'; this.map = map; document.querySelectorAll('input[name=ranksMap]').forEach((i) => (i.checked = i.value === map)); this.say(''); this.choose(null);
     if (!WEB) $('ranksGo').href = this.link(); if (!this.on) { this.draw([]); this.say(WEB ? '全服排行榜還沒開通。' : 'Claude 版不能連到外部網站，所以全服排行榜放在公開版。按下面的連結會打開公開版，並帶上你在這裡的紀錄，在那邊就能登榜。'); return; }
     const old = this.lists.get(map); this.draw(old?.list || [], true); if (!old) this.say('正在讀取排行榜…');
     try { const list = await this.top(map); if (this.map !== map) return; this.say(''); this.draw(list); if (run && this.rank(list, run) <= TOP && !this.sent(run)) this.choose(run); } catch (e) { if (this.map === map) this.say(WHY[e.code] || WHY.offline); }
@@ -60,11 +61,11 @@ export class Board {
 
   draw(list, wait) {
     const row = (cls, car) => { const li = el('li', undefined, cls); if (car) li.style.setProperty('--c', spec(car).paint); return li; };
-    $('ranksList').replaceChildren(...Array.from({ length: TOP }, (_, i) => { const r = list[i], li = row(!r ? 'none' : this.sent(r) ? 'new' : '', r?.car); li.append(el('b', i + 1), ...(r ? [el('span', r.name, 'who'), el('i'), el('small', spec(r.car).name), el('time', fmtTime(r.ms / 1000))] : [el('span', '－', 'who')])); return li; }));
+    $('ranksList').replaceChildren(...Array.from({ length: TOP }, (_, i) => { const r = list[i], li = row(!r ? 'none' : this.sent(r) || this.G.runs.all.has(r.id) ? 'new' : '', r?.car); li.append(el('b', i + 1), ...(r ? [el('span', r.name, 'who'), el('i'), el('small', spec(r.car).name), el('time', fmtTime(r.ms / 1000))] : [el('span', '－', 'who')])); return li; }));
     const past = this.G.runs.past(this.map); $('ranksPast').hidden = !past; $('ranksPast').textContent = past ? `另有 ${past} 筆是賽車數據改版前跑的，已保留，不列入排行。` : '';
     const mine = this.G.runs.top(this.map); $('ranksMine').replaceChildren(...(mine.length ? mine : [null]).map((r, i) => {
       const li = row(r ? '' : 'none', r?.car); if (!r) { li.append(el('span', '這張圖還沒有紀錄。', 'who')); return li; } const n = this.rank(list, r); li.append(el('b', i + 1), el('time', fmtTime(r.ms / 1000)), el('i'), el('small', spec(r.car).name));
-      if (!this.on || wait) li.append(el('em')); else if (this.sent(r)) li.append(el('em', n <= TOP ? `已登榜，第 ${n} 名` : '已登榜')); else if (n > TOP) li.append(el('em', `差第 ${TOP} 名 ${((r.ms - list[TOP - 1].ms) / 1000).toFixed(2)} 秒`)); else if (OLD_OK || r === this.G.fresh?.run) { const b = el('button', `上傳　第 ${n} 名`); b.type = 'button'; b.onclick = () => this.choose(r); li.append(b); } else li.append(el('em')); return li;
+      if (!this.on || wait) li.append(el('em')); else if (this.sent(r) || list.some((q) => q.id === r.id)) li.append(el('em', n <= TOP ? `已登榜，第 ${n} 名` : '已登榜')); else if (n > TOP) li.append(el('em', `差第 ${TOP} 名 ${((r.ms - list[TOP - 1].ms) / 1000).toFixed(2)} 秒`)); else if (OLD_OK || r === this.G.fresh?.run) { const b = el('button', `上傳　第 ${n} 名`); b.type = 'button'; b.onclick = () => this.choose(r); li.append(b); } else li.append(el('em')); return li;
     }));
   }
   choose(run, rename) { // the name form: to send in one run, or only to change the name for the runs to come
@@ -89,6 +90,6 @@ export class Board {
   async arrive() { // called when the menu shows; only the first time can bring anything
     const h = globalThis.location?.hash || ''; if (!WEB || !h.startsWith('#runs=')) return; history.replaceState(null, '', location.pathname + location.search); let n = -1;
     try { n = this.G.runs.bring(unpack(h.slice(6)).map(([id, map, ms, car, v, place, at]) => ({ id, map, ms, car, v, place, at }))); } catch (e) { /* a damaged link */ }
-    const best = this.G.runs.best(), here = this.G.opt.diff; await this.open(best.some((r) => r.map === here) ? here : best[0]?.map || here); if (this.on) this.say(n < 0 ? '連結裡的紀錄讀不出來，請回 Claude 版再按一次連結。' : n ? `已帶來 ${n} 筆紀錄，選一筆按「上傳」就能登榜。` : '這些紀錄先前已經帶過來了。');
+    const best = this.G.runs.best().filter((r) => BOARDS[r.map]), here = this.G.opt.diff; await this.open(best.some((r) => r.map === here) ? here : best[0]?.map || here); if (this.on) this.say(n < 0 ? '連結裡的紀錄讀不出來，請回 Claude 版再按一次連結。' : n ? `已帶來 ${n} 筆紀錄，選一筆按「上傳」就能登榜。` : '這些紀錄先前已經帶過來了。');
   }
 }
