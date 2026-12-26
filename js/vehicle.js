@@ -7,7 +7,7 @@ import { clamp, lerp, damp, smooth, wrapAngle, mod } from './util.js';
 // gain, air: how fast slides and flights fill the tank. shed: share of the usual speed a slide costs. hold: speed below which a slide costs none, unless one brakes. mass: who shoves whom.
 // lau: the launch (a: thrust, v: extra top speed, T: seconds; up: how fast the charge builds, lo..hi: the mark to hit).
 // form: strength early and late in the race (e: engine, h: handling, g: charging, j: jets, f: slow refill).
-const RAW = globalThis.RAWK || { a: 0.5, b: 1.4, off: 1.5, end: 7 }; // the player's own braked slide, in shares of the slide grip: the turn with no arrow key, what a full key adds, and how soon steering out ends it. Nothing in it knows the road
+const RAW = globalThis.RAWK || { a: 0.55, b: 1.75, off: 1.5, end: 7, nose: 0.5, more: 0.4 }; // the player's own braked slide, in shares of the slide grip: the turn with no arrow key, what a full key adds, how soon steering out ends it, and how far the tail hangs out (radians, without and with the key). Nothing in it knows the road
 const HOLD = 3.2, TIGHT = 1 / 92, EASE = 3, MID = 0.66, SPAN = 0.34, BACK = 1.4, FOLLOW = 0.2; // a braked slide keeps its line up to this many times that load and only then runs wide; the bends it works in
 const HOOK = 3; // how hard a braked slide may corner, against an ordinary one
 export const PERF = {
@@ -15,7 +15,7 @@ export const PERF = {
   tide: { top: 95.5, acc: 18.8, grip: 26.9, drift: 30, push: 19, over: 21, burn: 0.29, gain: 0.44, air: 0.9, flow: 0.07, shed: 1.3, mass: 1.4, lau: { a: 20, v: 22, T: 2.3, up: 0.5, lo: 0.64, hi: 0.96 } },
   crest: { top: 82, acc: 29, grip: 36, drift: 40, push: 15.5, over: 16, burn: 0.24, gain: 1.4, air: 1.1, shed: 0.2, hold: 55.6, mass: 0.75, lau: { a: 27, v: 17, T: 1.5, up: 0.8, lo: 0.55, hi: 0.89 } },
   squall: { top: 86.5, acc: 23, grip: 29.5, drift: 33, push: 16, over: 17, burn: 0.27, gain: 1, air: 1, mass: 0.9, lau: { a: 210, v: 55.6, T: 4, up: 0.72, lo: 0.59, hi: 0.92 }, form: [{ e: 1.1, h: 1.07, g: 1.5, j: 1.2, f: 0.03 }, { e: 0.945, h: 0.96, g: 0.8, j: 0.88, f: 0.005 }] },
-  rally: { top: 86, acc: 20, grip: 30, drift: 33.5, push: 15, over: 17, burn: 0.27, gain: 0.95, air: 0.95, mass: 1.2, lau: { a: 14, v: 14, T: 1.5, up: 0.55, lo: 0.57, hi: 0.95 }, form: [{ e: 0.975, h: 0.985, g: 0.9, j: 0.95, f: 0.008 }, { e: 1.12, a: 1.303, h: 1.206, g: 1.71, j: 1.4, f: 0.05 }] },
+  rally: { top: 86, acc: 20, grip: 30, drift: 33.5, push: 15, over: 17, burn: 0.27, gain: 0.95, air: 0.95, mass: 1.2, lau: { a: 14, v: 14, T: 1.5, up: 0.55, lo: 0.57, hi: 0.95 }, form: [{ e: 0.975, h: 0.985, g: 0.9, j: 0.95, f: 0.008 }, { e: 1.12, a: 1.519, h: 1.206, g: 1.895, j: 1.4, f: 0.05 }] },
 };
 export const STATS = ['極速', '加速度', '抓地力', '甩尾集氣', '噴射', '起步'];
 export function stats(id) { // what the menu shows follows from the numbers above: [early, late], the same twice for the cars that do not change
@@ -92,7 +92,7 @@ export class Car {
       if (!I.drift) this.lock = 0; this.brk = I.brake > 0.2 ? 1.5 : Math.max(0, this.brk - dt); /* braking early and then coasting up to the bend still counts */ const w0 = this.path; let kb = 0; for (const t of [0, 0.2, 0.4, 0.8]) { const k = w0.sample(w0.k, this.s + Math.max(v, 14) * t); if (A(k) > A(kb) * 1.15) kb = k; } this.near60 = A(kb) > TIGHT; this.bendD = Math.sign(kb) || 1; if (!this.dr) this.hook = this.bendK = 0;
       else { const w = this.path, q = this.dr, u = Math.max(v, 14), c = (t) => q * w.sample(w.k, this.s + u * t), c0 = c(0), c1 = c(0.12), c2 = c(0.35), far = Math.max(c0, c1, c2, c(0.6), c(0.85), c(1.1));
         if (!this.hook && far > TIGHT && this.brk > 0) { /* only the brake starts it: arriving slowly is not enough */ this.hook = 1; this.hookIn = false; this.evs.push('hook'); }
-        if (this.hook && this.raw) { const inn = this.st * q; om = (q * P.drift * this.hk * (RAW.a + RAW.b * inn)) / Math.max(v, 20); be = q * (0.33 + 0.25 * inn + (I.gas ? 0 : 0.05)) * smooth(0, 0.35, this.drT + 0.1); } // hands only: too fast and it runs wide, too much key and it cuts in
+        if (this.hook && this.raw) { const inn = this.st * q; om = (q * P.drift * this.hk * (RAW.a + RAW.b * inn)) / Math.max(v, 20); be = q * (RAW.nose + RAW.more * inn + (I.gas ? 0 : 0.05)) * smooth(0, 0.35, this.drT + 0.1); } // hands only: too fast and it runs wide, too much key and it cuts in
         else if (this.hook) { const am = P.drift * this.hk * HOOK, inn = this.st * q, d = this.d * q, h = w.sample(w.hw, this.s), arc = (k, e = d) => Math.max(k, 0) / Math.max(0.35, 1 - Math.max(k, 0) * e), dl = q * wrapAngle(this.psi - Math.atan2(this.q.tz ?? 0, this.q.tx ?? 1));
           if (c1 > TIGHT) this.hookIn = true; this.hookOff = inn < -0.25 ? (Math.max(c(0.1), c(0.3)) > 1 / 70 ? 0.7 : 6) : inn < 0.15 && !I.drift ? 2.6 : I.drift ? -4 : 0;
           // The key turns the car itself: so many degrees for every metre, whatever the speed. Nothing lines the nose up with the road any more; letting go opens the arc, steering against it straightens the car.
@@ -103,7 +103,7 @@ export class Car {
     if (this.hook) { /* set above */ } else if (this.dr) { const inn = this.st * this.dr; om = ((this.dr * P.drift * this.hk * (0.52 + 0.62 * inn)) / Math.max(av, 24)) * (1 + (this.raw ? 0 : 0.2 * tight) + (pass ? 0.45 * I.brake : 0)); be = this.dr * (0.27 + 0.25 * inn + (I.gas ? 0 : 0.06)) * smooth(0, 0.35, this.drT + 0.1); }
     else { om = this.st * Math.min(2.1, (P.grip * this.hk) / av) * clamp(av / 8) * (v < 0 ? -1 : 1) * (1 - 0.24 * tight); be = this.st * 0.05 * clamp(v / 30); }
     if (this.air) { om *= 0.12; be = this.beta; }
-    this.om = damp(this.om, om, this.hook ? 12 : this.dr ? 6.5 : 9, dt); this.beta = damp(this.beta, be, this.dr ? 5 : 4.6, dt); this.psi += this.om * dt;
+    this.om = damp(this.om, om, this.hook ? 12 : this.dr ? 6.5 : 9, dt); this.beta = damp(this.beta, be, this.hook && this.raw ? 8 : this.dr ? 5 : 4.6, dt); this.psi += this.om * dt;
     if (this.assist && !this.air && v > 8) { const k = this.path.sample(this.path.k, this.s), ty = Math.atan2(this.q.tz ?? 0, this.q.tx ?? 1); const as = this.assist, dl = wrapAngle(this.psi - ty), into = clamp(this.st * Math.sign(k) * 1.6), str = smooth(1 / 230, 1 / 620, A(k)); // help follows intent: it only works while you steer into the bend
       if (!this.hook) this.psi += k * v * dt * (this.dr ? (this.raw ? 0 : 0.18 + 0.1 * as) : (0.34 + 0.22 * as) * into * (1 - 0.6 * tight) + 0.05); if (A(this.st) < 0.12 && !this.dr) this.psi -= dl * dt * (1.2 + as) * str; if (this.hook && !this.raw && A(tgt) < 0.1) this.psi -= dl * dt * EASE; /* let go of the keys and the car slowly settles along the road, as it does without a slide */
       // catch the car just before the wall does, fully only when the driver is already turning away
@@ -117,11 +117,12 @@ export class Car {
     let a = 0; const g = this.air ? 0.15 : 1; if (this.isPlayer && this.assist > 0.85 && !this.air) { const lim = Math.min(this.path.sample(this.path.vmax, this.s + v * 0.5), this.path.sample(this.path.vmax, this.s + v * 0.25)) * 1.05 * Math.sqrt((P.grip * this.hk) / 30); if (v > lim) a -= Math.min(24, (v - lim) * 2.4); }
     if (v < top) a += I.gas * (this.hook ? 1 - smooth(fit * 0.97, fit * 1.05, v) : 1) * (this.daze > 0 ? 0.3 : 1) * (P.acc * this.pw * this.ak * (1 - Math.pow(Math.max(v, 0) / top, 2.4)) + both(P.push * this.jk * B, P.lau.a * W) + 3.5 * this.slip + 9 * this.kick) * g; else a -= (v - top) * 0.85 * shed;
     if (!I.gas) a -= Math.sign(v) * Math.min(A(v) * 3, 2.6 + A(v) * 0.045) * g * held; if (I.brake) a -= v > 0.4 ? (this.hook ? 24 * smooth(low * 0.86, low * 1.02, v) : pass && this.dr ? 26 : 36) * I.brake * g : v > -12 ? 11 * I.brake : 0;
+    const wide = this.hook && this.raw ? 0.64 : 1; // the player's wide angle is for the turn and the eye: it costs and earns what the smaller one did
     if (this.hook && v > fit) a -= Math.min(30, (v - fit) * 1.8);
-    if (!this.dr) a -= Math.pow(A(this.st), 2) * smooth(28, 80, v) * 5.5 * g; else a -= A(this.beta) * (this.hook ? 1.2 : 5.2) * g * held;
+    if (!this.dr) a -= Math.pow(A(this.st), 2) * smooth(28, 80, v) * 5.5 * g; else a -= A(this.beta) * wide * (this.hook ? 1.2 : 5.2) * g * held;
     if (!this.air) a -= G * 0.42 * this.sF * Math.cos(this.psi - Math.atan2(this.q.tz ?? 0, this.q.tx ?? 1));
     v += a * dt; this.ax = damp(this.ax, a, 9, dt); this.v = v;
-    if (this.dr && !this.air) this.energy = Math.min(1, this.energy + dt * A(this.beta) * (this.hook ? 1.15 * smooth(12, 24, v) : smooth(18, 60, v) * (this.lit ? 0.2 : 0.52)) * P.gain * this.rich); if (this.slip > 0.5) this.energy = Math.min(1, this.energy + dt * 0.055 * this.rich); this.energy = Math.min(1, this.energy + dt * this.flow);
+    if (this.dr && !this.air) this.energy = Math.min(1, this.energy + dt * A(this.beta) * wide * (this.hook ? 1.15 * smooth(12, 24, v) : smooth(18, 60, v) * (this.lit ? 0.2 : 0.52)) * P.gain * this.rich); if (this.slip > 0.5) this.energy = Math.min(1, this.energy + dt * 0.055 * this.rich); this.energy = Math.min(1, this.energy + dt * this.flow);
     // move
     const px = this.x; this.x += Math.cos(this.psi) * v * dt; this.z += Math.sin(this.psi) * v * dt;
     const p = this.path.project(this.x, this.z, this.s, this.pr), ps = this.s; this.s = p.s; this.d = p.d; this.hw = p.hw;
