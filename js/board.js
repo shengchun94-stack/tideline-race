@@ -27,7 +27,7 @@ export class Board {
   constructor(G) {
     Object.assign(this, { G, map: 'normal', lists: new Map(), pick: null, turn: 0 }); this.on = WEB && !!HOME.project; const d = $('ranks'); G.saved.sent ||= {};
     $('ranksMap').replaceChildren(...Object.entries(MAPS).map(([id, name]) => { const l = el('label'), i = el('input'); Object.assign(i, { type: 'radio', name: 'ranksMap', value: id }); i.onchange = () => this.show(id); l.append(i, el('span', name)); return l; }));
-    $('openRanks').onclick = () => { G.sound(); this.open(G.opt.diff); }; $('ranksClose').onclick = () => d.close(); $('resSend').onclick = () => { G.sound(); this.open(G.diff, G.fresh?.run); };
+    $('openRanks').onclick = () => { G.sound(); this.open(G.opt.diff); }; $('ranksClose').onclick = () => d.close(); $('resSend').onclick = () => { G.sound(); this.act?.(); }; $('ranksRename').onclick = () => this.choose(null, true);
     $('ranksForm').onsubmit = (e) => { e.preventDefault(); this.send(); }; $('ranksNo').onclick = () => this.choose(null); $('ranksWho').value = G.saved.who || ''; $('ranksGo').hidden = WEB; $('ranksList').parentElement.hidden = !WEB;
   }
 
@@ -38,9 +38,14 @@ export class Board {
   }
   rank(list, run) { const at = list.findIndex((r) => r.id === run.id); return at >= 0 ? at + 1 : list.filter((r) => r.ms <= run.ms).length + 1; } // past TOP: not on the board
 
-  // the finish line: is this run good enough for the board?
+  // The finish line. A run among the ten fastest goes on the board by itself, under the name this browser remembers. The first time there is no name yet, so it is asked for.
   async finish(run) {
-    const box = $('resWorld'), turn = ++this.turn; box.hidden = true; if (!this.on || !run) return; try { const n = this.rank(await this.top(run.map, true), run); if (turn !== this.turn || n > TOP) return; $('resPlace').textContent = `這個成績排得進全服第 ${n} 名！`; $('resSend').hidden = false; box.hidden = false; } catch (e) { /* the run is kept with the player's own and can be sent from the menu */ }
+    const G = this.G, turn = ++this.turn, box = $('resWorld'), here = () => turn === this.turn && G.state === 'results', line = (text, button, act) => { if (turn !== this.turn) return; $('resPlace').textContent = text; $('resSend').textContent = button; $('resSend').hidden = !button; this.act = act; box.hidden = false; };
+    box.hidden = true; if (!this.on || !run) return; const again = () => { line('正在連排行榜…', ''); this.finish(run); };
+    let n; try { n = this.rank(await this.top(run.map, true), run); } catch (e) { line(`${WHY[e.code] || WHY.offline}`, '再試一次', again); return; } if (n > TOP) return;
+    if (tidy(G.saved.who || '')) { line(`全服第 ${n} 名！正在登榜…`, ''); try { n = (await this.submit(run, tidy(G.saved.who))).n; line(`已自動登榜！${G.saved.who} 是全服第 ${n} 名。`, '改登榜名字', () => { this.open(run.map); this.choose(null, true); }); } catch (e) { line(`${WHY[e.code] || WHY.offline}這筆還沒登榜。`, '再試一次', again); } return; }
+    line(`這個成績排得進全服第 ${n} 名！`, '輸入名字登榜', () => this.open(run.map, run)); let quiet = 0; while (quiet < 4 && here()) { await new Promise((f) => setTimeout(f, 150)); quiet = Object.keys(G.keys).some((k) => !k.startsWith('t_') && G.keys[k]) ? 0 : quiet + 1; } // not while a driving key is still held: it would type into the name
+    if (here() && !document.querySelector('dialog[open]')) this.open(run.map, run);
   }
 
   open(map, run) { this.choose(null); $('ranks').showModal(); return this.show(map, run); }
@@ -62,14 +67,20 @@ export class Board {
       if (!this.on || wait) li.append(el('em')); else if (this.sent(r)) li.append(el('em', n <= TOP ? `已登榜，第 ${n} 名` : '已登榜')); else if (n > TOP) li.append(el('em', `差第 ${TOP} 名 ${((r.ms - list[TOP - 1].ms) / 1000).toFixed(2)} 秒`)); else if (OLD_OK || r === this.G.fresh?.run) { const b = el('button', `上傳　第 ${n} 名`); b.type = 'button'; b.onclick = () => this.choose(r); li.append(b); } else li.append(el('em')); return li;
     }));
   }
-  choose(run) { this.pick = run; $('ranksForm').hidden = !run; if (!run) return; $('ranksAsk').textContent = `${fmtTime(run.ms / 1000)}　${spec(run.car).name}　登榜要用什麼名字？`; $('ranksWho').focus(); $('ranksWho').select(); }
+  choose(run, rename) { // the name form: to send in one run, or only to change the name for the runs to come
+    this.pick = run; const who = tidy(this.G.saved.who || ''); $('ranksForm').hidden = !run && !rename; $('ranksMe').hidden = !this.on || !who || !!run || !!rename; $('ranksMeName').textContent = who; if (!run && !rename) return;
+    $('ranksAsk').textContent = run ? `${fmtTime(run.ms / 1000)}　${spec(run.car).name}　登榜要用什麼名字？之後排進前十會用這個名字自動登榜。` : '之後登榜要用什麼名字？已經在榜上的不會改。'; $('ranksOk').textContent = run ? '登榜' : '儲存'; $('ranksWho').value = who; $('ranksWho').focus(); $('ranksWho').select();
+  }
 
+  async submit(run, name) { // puts one run on the board and tells its place
+    try { await ask(':commit', { writes: [{ update: { name: `${ROOT}/scores/${run.map}/${run.car}-${run.v}/${run.id}`, fields: { name: { stringValue: name }, ms: { integerValue: String(run.ms) } } }, updateTransforms: [{ fieldPath: 'at', setToServerValue: 'REQUEST_TIME' }], currentDocument: { exists: false } }] }); } catch (e) { if (e.code !== 'there') throw e; } // already there: an earlier try got through
+    const G = this.G, old = this.lists.get(run.map)?.list || []; G.saved.sent[run.id] = 1; G.saved.who = name; G.save(); const list = await this.top(run.map, true).catch(() => old); return { list, n: this.rank(list, run) };
+  }
   async send() {
-    const run = this.pick, name = tidy($('ranksWho').value), ok = $('ranksOk'); if (!run || ok.disabled) return; if (!name) { this.say('請先輸入名字。'); $('ranksWho').focus(); return; } const G = this.G; ok.disabled = true; this.say('正在上傳…');
+    const run = this.pick, name = tidy($('ranksWho').value), ok = $('ranksOk'); if (ok.disabled) return; if (!name) { this.say('請先輸入名字。'); $('ranksWho').focus(); return; } const G = this.G; if (!run) { G.saved.who = name; G.save(); this.choose(null); this.say(`好，之後會用「${name}」登榜。`); return; } ok.disabled = true; this.say('正在上傳…');
     try {
       const list = await this.top(run.map, true); if (this.rank(list, run) > TOP) { this.draw(list); this.choose(null); this.say('剛才有人更快，這筆已經排不進前十名。'); return; }
-      try { await ask(':commit', { writes: [{ update: { name: `${ROOT}/scores/${run.map}/${run.car}-${run.v}/${run.id}`, fields: { name: { stringValue: name }, ms: { integerValue: String(run.ms) } } }, updateTransforms: [{ fieldPath: 'at', setToServerValue: 'REQUEST_TIME' }], currentDocument: { exists: false } }] }); } catch (e) { if (e.code !== 'there') throw e; } // already there: an earlier try got through
-      G.saved.sent[run.id] = 1; G.saved.who = name; G.save(); const now = await this.top(run.map, true).catch(() => list), n = this.rank(now, run); if (this.map === run.map) this.draw(now); this.choose(null); this.say(`登榜成功！${name} 是全服第 ${n} 名。`); if (run === G.fresh?.run) { $('resPlace').textContent = `已登上全服第 ${n} 名。`; $('resSend').hidden = true; } G.audio.pick?.();
+      const got = await this.submit(run, name); if (this.map === run.map) this.draw(got.list); this.choose(null); this.say(`登榜成功！${name} 是全服第 ${got.n} 名。`); if (run === G.fresh?.run) { $('resPlace').textContent = `已登上全服第 ${got.n} 名。`; $('resSend').hidden = true; } G.audio.pick?.();
     } catch (e) { this.say(WHY[e.code] || WHY.offline); } finally { ok.disabled = false; }
   }
 

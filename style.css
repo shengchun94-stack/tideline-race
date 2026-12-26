@@ -216,6 +216,8 @@ button:disabled { opacity: .5; cursor: default; }
 #ranksWho::placeholder { font-weight: 500; font-size: 15px; color: rgba(241, 245, 239, .62); }
 #ranksForm button { min-height: 44px; }
 #ranksPast { margin-top: 8px; font-size: 13px; color: rgba(241, 245, 239, .74); }
+#ranksMe { display: flex; align-items: center; margin-top: 10px; font-size: 15px; }
+#ranksMe button { min-height: 32px; margin-left: 12px; padding: 0 12px; font-size: 14px; }
 #ranksNote { margin-top: 12px; font-size: 15px; line-height: 1.5; }
 #ranksGo { display: inline-block; margin-top: 12px; padding: 12px 16px; border-radius: 3px; background: var(--coral); color: #fff; font-weight: 700; text-decoration: none; }
 #resWorld { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; font-size: 16px; font-weight: 700; color: var(--shell); }
