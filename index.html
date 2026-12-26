@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>潮線狂飆</title>
+<meta name="claude:search" content="潮線狂飆是一款在瀏覽器遊玩的原創 3D 賽車遊戲。暴風雨中的港灣賽道跑三圈：第一圈衝過巨浪拍打的海岸，第二圈海水退去改走海床，最後一圈在海嘯追趕下飛越斷橋衝回潮汐閘門。有五台個性不同的原創跑車、五名對手、起步蓄力、甩尾加速、難度選擇、原創配樂與最佳紀錄，用鍵盤或手把操作。">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@1,600;1,800;1,900&family=Noto+Sans+TC:wght@400;500;700;900&family=WDXL+Lubrifont+TC&display=swap">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{"imports":{"three":"./lib/three.module.min.js"}}</script>
+</head>
+<body data-state="load">
+<canvas id="view" aria-label="潮線狂飆 3D 賽車畫面"></canvas>
+<div id="speedlines" aria-hidden="true"></div>
+
+<section id="load" aria-live="polite">
+  <canvas id="loadTitle" width="1200" height="360" role="img" aria-label="潮線狂飆"></canvas>
+  <p id="loadText">正在鋪設賽道</p>
+  <div class="tideline" aria-hidden="true"><i id="loadBar"></i></div>
+</section>
+
+<main id="menu" hidden>
+  <header>
+    <canvas id="title" width="1200" height="360" role="img" aria-label="潮線狂飆"></canvas>
+    <p id="tag">三圈之內，海會退走，然後回來。</p>
+  </header>
+  <form id="setup" onsubmit="return false">
+    <fieldset><legend>選車</legend><div id="pick"><button type="button" id="openInfo" aria-label="賽車數據" title="賽車數據">i</button><div id="carPick"></div></div></fieldset>
+    <div id="carInfo" aria-live="polite"></div>
+    <div id="where"><fieldset><legend>地圖</legend><div class="seg">
+      <label><input type="radio" name="map" value="sea" checked><span>潮港環線</span></label>
+      <label><input type="radio" name="map" value="pass"><span>霧鳴嶺</span></label>
+      <label><input type="radio" name="map" value="drill"><span>白鹽灘</span></label>
+    </div></fieldset>
+    <fieldset id="level"><legend>難度</legend><div class="seg">
+      <label><input type="radio" name="diff" value="easy"><span>近海</span></label>
+      <label><input type="radio" name="diff" value="normal" checked><span>外海</span></label>
+      <label><input type="radio" name="diff" value="hard"><span>暴風圈</span></label>
+    </div></fieldset>
+    <fieldset id="levelHill" hidden><legend>難度</legend><p>困難</p></fieldset></div>
+    <div class="row">
+      <button type="button" id="go" class="main">開始比賽</button>
+      <button type="button" id="openDuel">連線對決</button>
+      <button type="button" id="openSet">設定</button>
+      <button type="button" id="menuFull">全螢幕</button>
+    </div>
+    <p id="best"></p>
+  </form>
+  <section id="top5" aria-labelledby="topHead"><h2 id="topHead"><b></b><span>我的前五快</span></h2><ol></ol><p aria-live="polite"></p></section>
+  <dl id="keys">
+    <div><dt>W A S D 或方向鍵</dt><dd>駕駛</dd></div>
+    <div><dt>倒數時按 W</dt><dd>蓄力起步</dd></div>
+    <div><dt>空白鍵</dt><dd>過彎按住甩尾</dd></div>
+    <div><dt>Shift 或 J</dt><dd>噴射</dd></div>
+    <div><dt>C</dt><dd>切換視角</dd></div>
+    <div><dt>V</dt><dd>回頭看</dd></div>
+    <div><dt>R</dt><dd>回到賽道</dd></div>
+    <div><dt>Esc 或 P</dt><dd>暫停</dd></div>
+  </dl>
+</main>
+
+<div id="hud" hidden>
+  <div id="place"><b id="pos">6</b><span>／6 名</span><ol id="board"></ol></div>
+  <div id="clock"><div><b id="lap">1</b><span id="lapOf">／3 圈</span></div><time id="time">0:00.000</time><small id="bestHud"></small></div>
+  <div id="wave" hidden><span>海嘯距離</span><b id="waveD">11.2 公里</b><i><u id="waveBar"></u></i></div>
+  <canvas id="map" width="460" height="300" aria-hidden="true"></canvas>
+  <div id="dash"><canvas id="gauge" width="620" height="250" aria-hidden="true"></canvas><b id="kmh">0</b><span id="unit">km/h</span><span id="gear">1 檔</span><span id="boostLabel">噴射能量</span><p id="form" hidden><b></b><i></i></p></div>
+  <canvas id="launch" width="920" height="190" hidden role="img" aria-label="起步蓄力：按住油門，讓水位停在剛好的範圍"></canvas>
+  <div id="pops" aria-hidden="true"></div>
+  <p id="hint" hidden></p>
+</div>
+<div id="banner" aria-live="polite" hidden><b></b><span></span></div>
+<div id="count" aria-live="assertive"></div>
+<p id="sub" aria-live="polite" hidden><b></b><span></span></p>
+<p id="fps" aria-hidden="true" hidden></p>
+<button type="button" id="skip" hidden>略過開場（空白鍵）</button>
+
+<section id="results" hidden aria-labelledby="resHead">
+  <h1 id="resHead"></h1>
+  <p id="resNote"></p>
+  <p id="resWish" aria-live="polite" hidden></p>
+  <table><thead><tr><th scope="col">名次</th><th scope="col">車手</th><th scope="col">車輛</th><th scope="col">成績</th></tr></thead><tbody id="resBody"></tbody></table>
+  <p id="resLaps"></p>
+  <div id="resTop"><p><span></span><small></small></p><ol></ol></div>
+  <div class="row"><button type="button" id="again" class="main">再跑一場</button><button type="button" id="toMenu">回主選單</button></div>
+</section>
+
+<dialog id="pause" aria-labelledby="pauseHead">
+  <h1 id="pauseHead">比賽暫停</h1>
+  <div class="row col"><button type="button" id="resume" class="main">繼續比賽</button><button type="button" id="restart">重新開始</button><button type="button" id="pauseSet">設定</button><button type="button" id="quit">回主選單</button></div>
+</dialog>
+<dialog id="settings" aria-labelledby="setHead">
+  <h1 id="setHead">設定</h1>
+  <fieldset id="qPick"><legend>畫質</legend><div class="seg">
+    <label><input type="radio" name="q" value="auto"><span>自動</span></label><label><input type="radio" name="q" value="high"><span>高</span></label><label><input type="radio" name="q" value="mid"><span>中</span></label><label><input type="radio" name="q" value="low"><span>低</span></label>
+  </div></fieldset>
+  <p class="note" id="qNote"></p>
+  <p class="note" id="gpuNote"></p>
+  <label class="range"><span>配樂音量</span><input type="range" id="vMus" min="0" max="100" step="5"></label>
+  <label class="range"><span>音效音量</span><input type="range" id="vSfx" min="0" max="100" step="5"></label>
+  <div class="checks">
+    <label class="check"><input type="checkbox" id="oFps"><span>顯示幀數（FPS）</span></label>
+    <label class="check"><input type="checkbox" id="oFull"><span>全螢幕</span></label>
+    <label class="check"><input type="checkbox" id="oShake"><span>鏡頭震動</span></label>
+    <label class="check"><input type="checkbox" id="oFlash"><span>強烈閃電與閃光</span></label>
+  </div>
+  <div class="row"><button type="button" id="setClose" class="main">完成</button></div>
+</dialog>
+<dialog id="duel" aria-labelledby="duelHead">
+  <h1 id="duelHead">連線對決</h1>
+  <div id="duelGate">
+    <p id="duelHow">兩台筆電都要登入 Claude，用同一個帳號最穩。一台開房間，另一台輸入房號。</p>
+    <button type="button" id="duelNew" class="main">開房間</button>
+    <form id="duelForm"><label for="duelCode">或輸入對方的房號</label><input id="duelCode" inputmode="numeric" autocomplete="off" placeholder="4 個數字"><button id="duelJoin">加入</button></form>
+    <p id="duelMsg" aria-live="polite"></p>
+    <div class="row" id="duelOpen"></div>
+    <p id="duelNear" aria-live="polite"></p>
+  </div>
+  <div id="duelRoom" hidden>
+    <p id="duelNum"><span>房號</span><b id="duelNo"></b></p>
+    <ul aria-live="polite"><li id="duelMe"><b></b><span></span><em></em></li><li id="duelFoe"><b></b><span></span><em></em></li></ul>
+    <fieldset><legend>選車</legend><div id="duelCars"></div></fieldset>
+    <fieldset><legend id="duelMapHead">地圖</legend><div class="seg"><label><input type="radio" name="duelMap" value="normal"><span>潮港環線</span></label><label><input type="radio" name="duelMap" value="pass"><span>霧鳴嶺</span></label><label><input type="radio" name="duelMap" value="drill"><span>白鹽灘</span></label></div></fieldset>
+    <p id="duelTip"></p>
+    <p id="duelNote" aria-live="polite"></p>
+    <div class="row"><button type="button" id="duelOk" class="main">準備</button><button type="button" id="duelOut">離開房間</button></div>
+  </div>
+  <div class="row"><button type="button" id="duelClose">回主選單</button></div>
+</dialog>
+<dialog id="info" aria-labelledby="infoHead">
+  <h1 id="infoHead">賽車數據</h1>
+  <div class="seg"><label><input type="radio" name="infoTab" value="data" checked><span>詳細數據</span></label><label><input type="radio" name="infoTab" value="text"><span>六項說明</span></label></div>
+  <div id="infoTable"><table id="infoData"></table><p class="note">亮色是該項第一名。箭頭是前期到後期：驟雨 1 分鐘後轉弱，回瀾第三圈或 2:30 覺醒（霧鳴嶺、白鹽灘是第三段）。過彎時速以半徑 100 公尺的彎計算，起步推力以蒼鰭為 100。</p></div>
+  <dl hidden>
+    <div><dt>極速</dt><dd><b>平跑的極限時速</b>只按 W、不噴射能跑多快。直線越長越重要。</dd></div>
+    <div><dt>加速度</dt><dd><b>按 W 的動力</b>多快拉到高速。出彎、撞牆後特別有感。</dd></div>
+    <div><dt>抓地力</dt><dd><b>過彎能多快</b>越高，過彎越不用減速，也越不容易撞外側的牆。</dd></div>
+    <div><dt>甩尾集氣</dt><dd><b>甩尾補充能量的效率</b>不含自動集氣。能量球每台車補的都一樣。</dd></div>
+    <div><dt>噴射</dt><dd><b>按 Shift 的額外推力</b>還能超過平跑極速，會消耗能量。</dd></div>
+    <div><dt>起步</dt><dd><b>開場衝刺力道</b>倒數時蓄力剛好，衝出去有多猛、衝多久。</dd></div>
+    <div><dt>分數</dt><dd>五台車互相比較，滿分 100。</dd></div>
+  </dl>
+  <div class="row"><button type="button" id="infoClose" class="main">知道了</button></div>
+</dialog>
+<section id="fatal" hidden><h1>無法啟動 3D 畫面</h1><p id="fatalText"></p></section>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

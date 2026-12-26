@@ -1,0 +1,229 @@
+// The circuit. World axes: +x east, +y up, +z south. A path is a list of samples 2 m apart.
+// Path A crosses the bridge (laps 1 and 3); path B dives across the drained bay floor (lap 2).
+import { clamp, lerp, smooth, mod } from './util.js';
+
+export const STEP = 2;
+
+// x, z, y, half width
+const MAIN = [
+  [0, 0, 34, 11], [110, 0, 34, 10.5], [220, 0, 33.5, 10.5], [330, 0, 33, 10.5], [440, 0, 32, 10.5],
+  [540, 14, 31, 10.5], [566, 105, 30, 10.5], [540, 205, 30, 10], [556, 310, 31, 10], [582, 410, 34, 10],
+  [520, 505, 38, 9.5], [405, 520, 43, 9.5], [310, 455, 48, 9.5], [215, 385, 52, 9.5], [105, 395, 55, 9.5],
+  [30, 480, 59, 9.5], [-50, 575, 61, 9.5], [-170, 615, 62, 9.5], [-300, 608, 62, 9.5], [-430, 588, 61, 9.5],
+  [-550, 598, 57, 9.5], [-655, 668, 51, 9.5], [-775, 676, 43, 9.5], [-872, 600, 32, 9.5], [-960, 505, 20, 9.5],
+  [-1060, 425, 10, 9.5], [-1175, 370, 7.5, 9.5], [-1295, 325, 9, 9.5], [-1400, 245, 13, 10], [-1452, 140, 18, 10.5],
+  [-1438, 35, 23, 10.5], [-1360, -22, 28, 10.5], [-1270, 0, 32.5, 10.5], [-1190, 0, 34, 10.5], [-1100, 0, 35, 10.5],
+  [-1000, 0, 37, 10.5], [-900, 0, 39, 10.5], [-800, 0, 41, 10.5], [-700, 0, 42.5, 10.5], [-600, 0, 42.5, 10.5],
+  [-500, 0, 41, 10.5], [-400, 0, 39, 10.5], [-300, 0, 37, 10.5], [-200, 0, 35, 10.5], [-100, 0, 34, 11],
+];
+
+// Bay floor branch, spliced onto the main loop at both ends.
+const BRANCH = [
+  [-1215, 2, 33.4, 10.5], [-1160, 20, 29, 11], [-1105, 62, 19, 11], [-1050, 118, 6, 11], [-985, 165, -7, 11],
+  [-900, 186, -16, 12], [-800, 170, -20.5, 12], [-700, 128, -22, 12], [-600, 112, -22, 12], [-500, 140, -21.5, 12],
+  [-410, 186, -20, 12], [-320, 190, -15, 11.5], [-248, 146, -4, 11], [-190, 86, 12, 11], [-134, 34, 26, 11],
+  [-86, 6, 33, 11],
+];
+
+function bspline(pts, closed) {
+  const out = [], n = pts.length, seg = closed ? n : n - 3, sub = 48;
+  for (let i = 0; i < seg; i++) {
+    const a = pts[mod(i - (closed ? 1 : 0), n)], b = pts[mod(i + (closed ? 0 : 1), n)];
+    const c = pts[mod(i + (closed ? 1 : 2), n)], d = pts[mod(i + (closed ? 2 : 3), n)];
+    for (let j = 0; j < sub; j++) {
+      const t = j / sub, t2 = t * t, t3 = t2 * t;
+      const w0 = (1 - 3 * t + 3 * t2 - t3) / 6, w1 = (4 - 6 * t2 + 3 * t3) / 6;
+      const w2 = (1 + 3 * t + 3 * t2 - 3 * t3) / 6, w3 = t3 / 6;
+      out.push([0, 1, 2, 3].map((k) => a[k] * w0 + b[k] * w1 + c[k] * w2 + d[k] * w3));
+    }
+  }
+  return out;
+}
+
+function resample(raw, closed) {
+  const pts = closed ? [...raw, raw[0]] : raw;
+  const L = [0];
+  for (let i = 1; i < pts.length; i++) L.push(L[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1], pts[i][2] - pts[i - 1][2]));
+  const len = L[L.length - 1], n = Math.round(len / STEP), out = [];
+  let k = 0;
+  for (let i = 0; i < (closed ? n : n + 1); i++) {
+    const s = (i / n) * len;
+    while (k < L.length - 2 && L[k + 1] < s) k++;
+    const t = (s - L[k]) / (L[k + 1] - L[k] || 1);
+    out.push([0, 1, 2, 3].map((q) => lerp(pts[k][q], pts[k + 1][q], t)));
+  }
+  return out;
+}
+
+const FAST = 1.3;
+export class Path {
+  constructor(pts, name, o = {}) { // open: a road from here to there instead of a circuit. soft: how far the curvature is smoothed, room: what the racing line keeps from the edge
+    this.name = name; this.open = !!o.open; const soft = o.soft || 12;
+    const n = (this.n = pts.length), at = (i) => (this.open ? clamp(i, 0, n - 1) : mod(i, n));
+    this.len = (this.open ? n - 1 : n) * STEP;
+    const F = () => new Float32Array(n);
+    Object.assign(this, { x: F(), y: F(), z: F(), hw: F(), tx: F(), ty: F(), tz: F(), rx: F(), ry: F(), rz: F(), k: F(), line: F(), vmax: F() });
+    for (let i = 0; i < n; i++) { this.x[i] = pts[i][0]; this.z[i] = pts[i][1]; this.y[i] = pts[i][2]; this.hw[i] = pts[i][3]; }
+    const h = F();
+    for (let i = 0; i < n; i++) {
+      const a = at(i - 1), b = at(i + 1);
+      let dx = this.x[b] - this.x[a], dy = this.y[b] - this.y[a], dz = this.z[b] - this.z[a];
+      const l = Math.hypot(dx, dy, dz); dx /= l; dy /= l; dz /= l;
+      this.tx[i] = dx; this.ty[i] = dy; this.tz[i] = dz; h[i] = Math.atan2(dz, dx);
+    }
+    const kr = F();
+    for (let i = 0; i < n; i++) {
+      let d = h[at(i + 2)] - h[at(i - 2)];
+      if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2;
+      kr[i] = d / (4 * STEP);
+    }
+    for (let i = 0; i < n; i++) { // smoothed curvature drives banking
+      let s = 0, w = 0;
+      for (let j = -soft; j <= soft; j++) { const q = soft + 1 - Math.abs(j); s += kr[at(i + j)] * q; w += q; }
+      this.k[i] = s / w;
+    }
+    for (let i = 0; i < n; i++) {
+      const bank = o.level ? 0 : clamp(this.k[i] * 13, -0.14, 0.14); // right turn (k>0) lowers the right edge
+      const hx = Math.cos(h[i]), hz = Math.sin(h[i]);
+      const c = Math.cos(bank), s = Math.sin(bank);
+      this.rx[i] = -hz * c; this.rz[i] = hx * c; this.ry[i] = -s;
+    }
+    this.raceLine(o.room || 3.2, o.open ? [[10, 200], [6, 260], [4, 260]] : [[10, 420]]);
+  }
+
+  // Relaxation racing line, then a forward/backward pass for target speed.
+  raceLine(room, passes) {
+    const n = this.n, d = new Float32Array(n), at = (i) => (this.open ? clamp(i, 0, n - 1) : mod(i, n));
+    for (const [m, times] of passes) for (let it = 0; it < times; it++) {
+      for (let q = 0; q < n; q++) {
+        const i = it & 1 ? n - 1 - q : q, a = at(i - m), b = at(i + m);
+        const ax = this.x[a] + this.rx[a] * d[a], az = this.z[a] + this.rz[a] * d[a];
+        const bx = this.x[b] + this.rx[b] * d[b], bz = this.z[b] + this.rz[b] * d[b];
+        const t = ((ax + bx) / 2 - this.x[i]) * this.rx[i] + ((az + bz) / 2 - this.z[i]) * this.rz[i];
+        const lim = this.hw[i] - room;
+        d[i] = clamp(lerp(d[i], t, 0.6), -lim, lim);
+      }
+    }
+    this.line.set(d);
+    const X = (i) => this.x[at(i)] + this.rx[at(i)] * d[at(i)], Z = (i) => this.z[at(i)] + this.rz[at(i)] * d[at(i)];
+    const v = this.vmax;
+    for (let i = 0; i < n; i++) {
+      const a = Math.atan2(Z(i) - Z(i - 5), X(i) - X(i - 5)), b = Math.atan2(Z(i + 5) - Z(i), X(i + 5) - X(i));
+      let t = b - a; if (t > Math.PI) t -= Math.PI * 2; if (t < -Math.PI) t += Math.PI * 2;
+      const k = Math.abs(t) / (5 * STEP);
+      v[i] = Math.min(95, Math.sqrt(33 / Math.max(k, 1e-4)));
+    }
+    if (this.open) { const f = (this.vfast = new Float32Array(n)); for (let i = 0; i < n; i++) { let k = 0; for (let j = -6; j <= 6; j += 2) k = Math.max(k, Math.abs(this.k[at(i + j)])); f[i] = Math.min(95, v[i] * (1 + (FAST - 1) * smooth(1 / 60, 1 / 34, k))); } for (let p = 0; p < 2; p++) for (let i = n - 2; i >= 0; i--) f[i] = Math.min(f[i], Math.sqrt(f[i + 1] * f[i + 1] + 2 * 20 * STEP)); } // the same road for a driver who takes its tight bends in a braked slide
+    for (let p = 0; p < 2; p++) for (let i = n - 1; i >= 0; i--) { const j = at(i + 1); v[i] = Math.min(v[i], Math.sqrt(v[j] * v[j] + 2 * 20 * STEP)); }
+  }
+
+  wrap(s) { return this.open ? clamp(s, 0, this.len - 1e-3) : mod(s, this.len); }
+
+  // Centre line, basis and width at distance s, offset d to the right.
+  at(s, d = 0, o = {}) {
+    const f = this.wrap(s) / STEP, i = Math.floor(f) % this.n, j = (i + 1) % this.n, t = f - Math.floor(f);
+    o.rx = lerp(this.rx[i], this.rx[j], t); o.ry = lerp(this.ry[i], this.ry[j], t); o.rz = lerp(this.rz[i], this.rz[j], t);
+    o.x = lerp(this.x[i], this.x[j], t) + o.rx * d;
+    o.y = lerp(this.y[i], this.y[j], t) + o.ry * d;
+    o.z = lerp(this.z[i], this.z[j], t) + o.rz * d;
+    o.tx = lerp(this.tx[i], this.tx[j], t); o.ty = lerp(this.ty[i], this.ty[j], t); o.tz = lerp(this.tz[i], this.tz[j], t);
+    o.hw = lerp(this.hw[i], this.hw[j], t); o.k = lerp(this.k[i], this.k[j], t); o.i = i;
+    return o;
+  }
+  sample(arr, s) { const f = this.wrap(s) / STEP, i = Math.floor(f) % this.n, t = f - Math.floor(f); return lerp(arr[i], arr[(i + 1) % this.n], t); }
+
+  // Nearest point on the path. Pass the previous s to search locally.
+  project(x, z, hint = -1, o = {}) {
+    const n = this.n; let best = 1e18, bi = 0;
+    const test = (i) => { const dx = x - this.x[i], dz = z - this.z[i], q = dx * dx + dz * dz; if (q < best) { best = q; bi = i; } };
+    if (hint < 0) for (let i = 0; i < n; i++) test(i);
+    else { const c = Math.round(hint / STEP); for (let q = -26; q <= 26; q++) test(this.open ? clamp(c + q, 0, n - 1) : mod(c + q, n)); }
+    const hx = this.tx[bi], hz = this.tz[bi], hl = Math.hypot(hx, hz);
+    const along = ((x - this.x[bi]) * hx + (z - this.z[bi]) * hz) / (hl * hl);
+    o.s = this.wrap(bi * STEP + clamp(along, -STEP, STEP));
+    const c = this.at(o.s, 0, this._c || (this._c = {}));
+    const rl = Math.hypot(c.rx, c.rz);
+    o.d = ((x - c.x) * c.rx + (z - c.z) * c.rz) / rl;
+    o.hw = c.hw; o.dist2 = best;
+    return o;
+  }
+}
+
+function build() {
+  const main = resample(bspline(MAIN, true), true);
+  // Rotate so sample 0 sits exactly on the finish line (x = 0, first straight).
+  let b0 = 0, bd = 1e9;
+  main.forEach((p, i) => { const q = Math.hypot(p[0], p[1]); if (q < bd) { bd = q; b0 = i; } });
+  const A = [...main.slice(b0), ...main.slice(0, b0)];
+  const find = (x, zmax) => { let r = 0, m = 1e9; A.forEach((p, i) => { if (Math.abs(p[1]) < zmax && p[0] < 0) { const q = Math.abs(p[0] - x); if (q < m) { m = q; r = i; } } }); return r; };
+  const f = find(-1262, 6), g = find(-46, 4), h = 24;
+  const ctrl = [A[f - h], A[f - h / 2], A[f], A[f + h / 2].map((v, k) => lerp(v, BRANCH[0][k], 0.5)), ...BRANCH, A[g], A[g + h / 2 | 0], A[Math.min(A.length - 1, g + h - 2)]];
+  const br = bspline(ctrl, false);
+  // Drop the part of the branch that still runs on the main road.
+  const i0 = br.findIndex((p) => p[0] > A[f][0]);
+  let i1 = br.length - 1; while (br[i1][0] > A[g][0]) i1--;
+  const B = [...A.slice(0, f), ...br.slice(i0, i1 + 1), ...A.slice(g)];
+  const pB = resample(B, true);
+  return { A: new Path(A, 'A'), B: new Path(pB, 'B') };
+}
+
+export const { A: pathA, B: pathB } = build();
+
+// Named stretches, as distances along path A (and B where noted).
+const sAt = (path, x, z) => path.project(x, z).s;
+export const Z = {
+  tunnel0: sAt(pathA, -195, 610), tunnel1: sAt(pathA, -540, 597),
+  causeway0: sAt(pathA, -1020, 465), causeway1: sAt(pathA, -1330, 300),
+  hair0: sAt(pathA, -1400, 245), hair1: sAt(pathA, -1290, -8),
+  bridge0: sAt(pathA, -1150, 0), bridge1: sAt(pathA, -150, 0),
+  tower0: sAt(pathA, -870, 0), tower1: sAt(pathA, -430, 0),
+  fork: sAt(pathA, -1262, 0), merge: sAt(pathA, -46, 0),
+  bFork: sAt(pathB, -1262, 0), bMerge: sAt(pathB, -46, 0),
+  bWreck0: sAt(pathB, -742, 146), bWreck1: sAt(pathB, -610, 112),
+  bBones: sAt(pathB, -905, 186), bRing: sAt(pathB, -455, 165),
+  cliff0: sAt(pathA, 440, 520), cliff1: sAt(pathA, -900, 570), corniche: sAt(pathA, -600, 632),
+  city1: sAt(pathA, 560, 440), swell: sAt(pathA, 160, 385),
+};
+// While the bay ramp still shares the deck its camber follows the main road, so the surfaces meet flush.
+{
+  const A = pathA, B = pathB, q = {}, c = {}, h = (x, z, s) => { A.project(x, z, s, q); return A.at(q.s, q.d, c).y; };
+  for (const [s0, s1, w0, w1] of [[Z.bFork, Z.bFork + 112, Z.bFork + 50, Z.bFork + 110], [Z.bMerge - 74, Z.bMerge + 60, Z.bMerge - 26, Z.bMerge - 72]]) for (let i = Math.ceil(s0 / STEP); i * STEP < s1; i++) {
+    const L = Math.hypot(B.rx[i], B.rz[i]), ux = B.rx[i] / L, uz = B.rz[i] / L, hint = A.project(B.x[i], B.z[i], -1, q).s, m = (h(B.x[i] + ux * 4, B.z[i] + uz * 4, hint) - h(B.x[i] - ux * 4, B.z[i] - uz * 4, hint)) / 8;
+    const k = lerp(m, B.ry[i] / L, smooth(w0, w1, i * STEP)), n = Math.hypot(1, k); B.rx[i] = ux / n; B.rz[i] = uz / n; B.ry[i] = k / n;
+  }
+}
+export const BRIDGE = { x0: -1150, x1: -150, seg: 10, count: 100, towers: [-870, -430], z: 13.2, gap0: -232, gap1: -160 };
+export { smooth };
+
+// ---- the mountain road: one run downhill in three parts, drawn as straights and arcs ----
+// S: length, grade. R, L: angle in degrees, radius, grade.
+const S_ = (l, g) => [0, l, g], R_ = (a, r, g) => [1 / r, (a * Math.PI * r) / 180, g], L_ = (a, r, g) => [-1 / r, (a * Math.PI * r) / 180, g];
+const PLAN = [
+  // upper part: fast bends in the forest, the first hairpins, and a bend that tightens half way round
+  S_(330, 0.03), R_(38, 130, 0.06), S_(60, 0.07), L_(62, 95, 0.07), S_(70, 0.07), R_(44, 110, 0.07), S_(150, 0.08), L_(172, 19, 0.04), S_(120, 0.07), R_(64, 60, 0.07), S_(30, 0.06), L_(58, 62, 0.07), S_(130, 0.08), R_(168, 18, 0.04), S_(95, 0.07), L_(52, 75, 0.07), S_(45, 0.07),
+  'trick', R_(34, 90, 0.07), R_(92, 21, 0.05), S_(110, 0.08), L_(96, 27, 0.05), S_(80, 0.07), R_(44, 52, 0.06), S_(16, 0.06), L_(70, 44, 0.06), S_(16, 0.06), R_(58, 48, 0.06), S_(120, 0.07), 'cut',
+  // middle part: one bend after another, then a road that leans left before it doubles back to the right
+  R_(48, 46, 0.06), S_(14, 0.06), L_(78, 40, 0.06), S_(12, 0.06), R_(82, 38, 0.06), S_(12, 0.06), L_(74, 36, 0.06), S_(14, 0.06), R_(62, 40, 0.06), S_(130, 0.08), 'trick', L_(20, 60, 0.07), S_(16, 0.07), R_(150, 17, 0.03), S_(85, 0.07), L_(88, 27, 0.05), S_(28, 0.06), R_(84, 26, 0.05), S_(28, 0.06), L_(122, 22, 0.05), S_(135, 0.08), R_(176, 17, 0.03), S_(90, 0.07), 'trick', L_(66, 44, 0.06), S_(26, 0.06), L_(84, 21, 0.04), S_(70, 0.07),
+  R_(74, 30, 0.05), S_(14, 0.05), L_(98, 26, 0.05), S_(14, 0.05), R_(104, 25, 0.05), S_(14, 0.05), L_(92, 28, 0.05), S_(90, 0.07), 'cut',
+  // lower part: a ladder of hairpins, then the run down to the valley
+  R_(82, 60, 0.07), S_(90, 0.08), R_(172, 17, 0.03), S_(108, 0.08), L_(178, 16, 0.03), S_(110, 0.08), R_(178, 16, 0.03), S_(110, 0.08), L_(178, 16, 0.03), S_(100, 0.08), R_(178, 16, 0.03), S_(100, 0.08), L_(176, 16, 0.03), S_(130, 0.08), R_(46, 110, 0.07), S_(40, 0.06), L_(58, 85, 0.06), S_(150, 0.08), R_(108, 23, 0.04), S_(60, 0.05), L_(76, 38, 0.05), S_(80, 0.06), 'trick', R_(26, 80, 0.06), R_(84, 22, 0.04), S_(30, 0.05), L_(96, 26, 0.05), S_(330, 0.03), 'end', S_(340, 0.005),
+];
+function course(plan, name, o) { // far from the harbour and from each other, so no world ever shows in another. o: x, z, y where it begins, hw half the width, more: extra width in tight bends
+  const raw = [], mark = { cuts: [], tricks: [], bends: [], end: 0 }; let { x, z, y } = o, h = 0, s = 0, hw = o.hw, g = o.g, tag = '';
+  for (const q of plan) {
+    if (q === 'cut') mark.cuts.push(s); else if (q === 'trick') mark.tricks.push(s); else if (q === 'end') mark.end = s; else if (typeof q === 'string') tag = q; // 'gas' or 'brake': how the next bend wants to be taken
+    else { const [k, len, grade] = q, n = Math.round(len * 2), d = len / n; if (tag && k) { mark.bends.push({ s0: s, s1: s + len, how: tag, k }); tag = ''; } for (let i = 0; i < n; i++) { raw.push([x, z, y, hw]); h += k * d; x += Math.cos(h) * d; z += Math.sin(h) * d; g += (grade - g) * 0.03 * d; y -= g * d; hw += (o.hw + o.more * smooth(1 / 60, 1 / 24, Math.abs(k)) - hw) * 0.07 * d; s += d; } }
+  }
+  raw.push([x, z, y, hw]); const p = new Path(resample(raw, false), name, { open: true, soft: 5, room: o.room, level: o.level }); return Object.assign(p, mark, { start: 90 }); // a few places on the way: where the parts begin, where the road deceives, and the lines
+}
+export const pathP = course(PLAN, 'P', { x: 6000, z: 0, y: 470, hw: 6.6, more: 1.3, g: 0.03, room: 2.3 });
+
+// ---- the training ground: flat and wide, evenly spaced bends, each part repeats one technique ----
+const G = (a, r) => ['gas', a > 0 ? R_(a, r, 0) : L_(-a, r, 0)], K = (a, r) => ['brake', a > 0 ? R_(a, r, 0) : L_(-a, r, 0)], go = (l) => S_(l, 0);
+const DRILL = [ // the radii are not for looks: on full throttle a slide needs about 130 m at top speed and 120 m after a slow bend, so every 'gas' bend is at least that wide
+  go(320), ...G(70, 170), go(190), ...G(-70, 170), go(190), ...G(75, 155), go(190), ...G(-75, 155), go(190), ...G(80, 140), go(190), ...G(-80, 140), go(170), 'cut', // on the throttle: six sweeping bends
+  go(170), ...K(180, 26), go(290), ...K(-180, 26), go(290), ...K(180, 22), go(290), ...K(-180, 22), go(290), ...K(180, 19), go(290), ...K(-180, 19), go(170), 'cut', // on the brake: six hairpins, two of each size
+  go(120), ...G(52, 150), go(130), ...G(-52, 150), go(130), ...G(52, 150), go(130), ...G(-52, 150), go(200), ...K(90, 22), go(200), ...K(-90, 22), go(190), ...G(95, 128), go(200), ...K(-95, 20), go(190), ...G(95, 128), go(200), ...K(-95, 20), go(340), 'end', go(340), // both in turn
+];
+export const pathT = course(DRILL, 'T', { x: 6000, z: 6000, y: 60, hw: 10, more: 1.5, g: 0, room: 2.6, level: true });
+export const RUNS = { pass: pathP, drill: pathT }; // the maps driven once from top to bottom, by the name of their choice in the menu
