@@ -28,7 +28,7 @@ export class Board {
     Object.assign(this, { G, map: 'normal', lists: new Map(), pick: null, turn: 0 }); this.on = WEB && !!HOME.project; const d = $('ranks'); G.saved.sent ||= {};
     $('ranksMap').replaceChildren(...Object.entries(MAPS).map(([id, name]) => { const l = el('label'), i = el('input'); Object.assign(i, { type: 'radio', name: 'ranksMap', value: id }); i.onchange = () => this.show(id); l.append(i, el('span', name)); return l; }));
     $('openRanks').onclick = () => { G.sound(); this.open(G.opt.diff); }; $('ranksClose').onclick = () => d.close(); $('resSend').onclick = () => { G.sound(); this.open(G.diff, G.fresh?.run); };
-    $('ranksForm').onsubmit = (e) => { e.preventDefault(); this.send(); }; $('ranksNo').onclick = () => this.choose(null); $('ranksWho').value = G.saved.who || ''; $('ranksGo').hidden = WEB; $('ranksList').parentElement.hidden = !WEB; $('ranksGo').onclick = () => ($('ranksGo').href = this.link());
+    $('ranksForm').onsubmit = (e) => { e.preventDefault(); this.send(); }; $('ranksNo').onclick = () => this.choose(null); $('ranksWho').value = G.saved.who || ''; $('ranksGo').hidden = WEB; $('ranksList').parentElement.hidden = !WEB;
   }
 
   async top(map, fresh) { // the ten fastest over all cars, each on its present numbers
@@ -46,7 +46,7 @@ export class Board {
   open(map, run) { this.choose(null); $('ranks').showModal(); return this.show(map, run); }
   async show(map, run) {
     this.map = map; document.querySelectorAll('input[name=ranksMap]').forEach((i) => (i.checked = i.value === map)); this.say(''); this.choose(null);
-    if (!this.on) { this.draw([]); this.say(WEB ? '全服排行榜還沒開通。' : 'Claude 版不能連到外部網站，所以全服排行榜放在公開版。按下面的連結會打開公開版，並帶上你在這裡的紀錄，在那邊就能登榜。'); return; }
+    if (!WEB) $('ranksGo').href = this.link(); if (!this.on) { this.draw([]); this.say(WEB ? '全服排行榜還沒開通。' : 'Claude 版不能連到外部網站，所以全服排行榜放在公開版。按下面的連結會打開公開版，並帶上你在這裡的紀錄，在那邊就能登榜。'); return; }
     const old = this.lists.get(map); this.draw(old?.list || [], true); if (!old) this.say('正在讀取排行榜…');
     try { const list = await this.top(map); if (this.map !== map) return; this.say(''); this.draw(list); if (run && this.rank(list, run) <= TOP && !this.sent(run)) this.choose(run); } catch (e) { if (this.map === map) this.say(WHY[e.code] || WHY.offline); }
   }
@@ -56,6 +56,7 @@ export class Board {
   draw(list, wait) {
     const row = (cls, car) => { const li = el('li', undefined, cls); if (car) li.style.setProperty('--c', spec(car).paint); return li; };
     $('ranksList').replaceChildren(...Array.from({ length: TOP }, (_, i) => { const r = list[i], li = row(!r ? 'none' : this.sent(r) ? 'new' : '', r?.car); li.append(el('b', i + 1), ...(r ? [el('span', r.name, 'who'), el('i'), el('small', spec(r.car).name), el('time', fmtTime(r.ms / 1000))] : [el('span', '－', 'who')])); return li; }));
+    const past = this.G.runs.past(this.map); $('ranksPast').hidden = !past; $('ranksPast').textContent = past ? `另有 ${past} 筆是賽車數據改版前跑的，已保留，不列入排行。` : '';
     const mine = this.G.runs.top(this.map); $('ranksMine').replaceChildren(...(mine.length ? mine : [null]).map((r, i) => {
       const li = row(r ? '' : 'none', r?.car); if (!r) { li.append(el('span', '這張圖還沒有紀錄。', 'who')); return li; } const n = this.rank(list, r); li.append(el('b', i + 1), el('time', fmtTime(r.ms / 1000)), el('i'), el('small', spec(r.car).name));
       if (!this.on || wait) li.append(el('em')); else if (this.sent(r)) li.append(el('em', n <= TOP ? `已登榜，第 ${n} 名` : '已登榜')); else if (n > TOP) li.append(el('em', `差第 ${TOP} 名 ${((r.ms - list[TOP - 1].ms) / 1000).toFixed(2)} 秒`)); else if (OLD_OK || r === this.G.fresh?.run) { const b = el('button', `上傳　第 ${n} 名`); b.type = 'button'; b.onclick = () => this.choose(r); li.append(b); } else li.append(el('em')); return li;

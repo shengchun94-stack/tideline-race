@@ -25,6 +25,7 @@ export class Records {
   }
 
   top(map) { return [...this.all.values()].filter((r) => r.map === map && now(r)).sort((a, b) => a.ms - b.ms || (a.at < b.at ? -1 : 1)).slice(0, KEEP); }
+  past(map) { return [...this.all.values()].filter((r) => r.map === map && !now(r)).length; } // runs on earlier numbers
   best() { return Object.keys(MAPS).flatMap((m) => this.top(m)); }
   kept() { return [...this.best(), ...[...this.all.values()].filter((r) => !now(r))]; } // the lists, and the runs on earlier numbers that no longer show in them
 
