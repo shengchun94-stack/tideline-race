@@ -127,7 +127,7 @@ body.film #hud { opacity: 0; }
 #pops { position: absolute; left: 50%; bottom: 27%; transform: translateX(-50%); display: grid; justify-items: center; gap: 2px; }
 #pops span { font-size: 21px; font-weight: 900; animation: pop 1.25s forwards; white-space: nowrap; }
 @keyframes pop { 0% { opacity: 0; transform: translateY(12px); } 12% { opacity: 1; transform: none; } 75% { opacity: 1; } 100% { opacity: 0; transform: translateY(-10px); } }
-#hint { position: absolute; left: 50%; top: 25%; transform: translateX(-50%); font-size: 24px; font-weight: 900; }
+#hint { position: absolute; left: 50%; top: 20%; transform: translateX(-50%); font-size: 24px; font-weight: 900; }
 #banner { position: fixed; left: 50%; top: 27%; transform: translateX(-50%); display: grid; justify-items: center; z-index: 5; pointer-events: none; text-shadow: 0 2px 3px rgba(0, 20, 26, .7), 0 0 30px rgba(0, 20, 26, .7); white-space: nowrap; }
 #banner b { font: 400 clamp(54px, 7.4vw, 118px)/1 var(--show); clip-path: inset(-60%); animation: rise .6s cubic-bezier(.16, .9, .2, 1) backwards; }
 #banner span { font-size: clamp(17px, 1.7vw, 25px); font-weight: 700; margin-top: 12px; padding-top: 12px; border-top: 3px solid var(--coral); animation: line .7s .12s cubic-bezier(.16, .9, .2, 1) backwards; }
@@ -219,8 +219,8 @@ button:disabled { opacity: .5; cursor: default; }
 #ranks li button { justify-self: end; min-height: 26px; padding: 0 10px; font-size: 13px; white-space: nowrap; }
 #ranksForm { display: grid; gap: 9px; padding-top: 14px; }
 #ranksForm label { font-size: 15px; }
-#ranksWho { width: 100%; height: 46px; padding: 0 14px; border: 0; border-radius: 3px; background: rgba(241, 245, 239, .12); font-size: 18px; font-weight: 700; }
-#ranksWho::placeholder { font-weight: 500; font-size: 15px; color: rgba(241, 245, 239, .62); }
+#ranksWho, #setWho { width: 100%; height: 46px; padding: 0 14px; border: 0; border-radius: 3px; background: rgba(241, 245, 239, .12); font-size: 18px; font-weight: 700; }
+#ranksWho::placeholder, #setWho::placeholder { font-weight: 500; font-size: 15px; color: rgba(241, 245, 239, .62); }
 #ranksForm button { min-height: 44px; }
 #ranks.must #ranksMap, #ranks.must #ranksMine button, #ranks.must #ranksNo, #ranks.must #ranksClose { display: none; }
 #ranksPast { margin-top: 8px; font-size: 13px; color: rgba(241, 245, 239, .74); }

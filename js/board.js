@@ -10,7 +10,9 @@ import { spec } from './cars.js';
 export const TOP = 10, NAME = 12, SITE = 'https://shengchun94-stack.github.io/tideline-race/';
 const BOARDS = { hard: `潮港環線－${MAPS.hard}`, pass: MAPS.pass, drill: MAPS.drill }; // the maps with a shared ranking; 近海 and 外海 only have the player's own five
 const OLD_OK = true; // for now runs from before can be sent in from the list too. false: only straight from the finish line
-const HOME = { project: 'tideline-race', url: 'https://firestore.googleapis.com/v1/', ...(globalThis.TIDE_BOARD || {}) };
+// Only the public site itself uses the real ranking. A copy opened at any other address, such as a test page, has none unless it names a database of its own.
+const HOME = { project: globalThis.TIDE_BOARD || globalThis.location?.origin === new URL(SITE).origin ? 'tideline-race' : '', url: 'https://firestore.googleapis.com/v1/', ...(globalThis.TIDE_BOARD || {}) };
+const VOID = new Set(['run-pass-my4ovp7yn7s4v', 'run-pass-my4p5y641ud5q']); // two runs that a test of the game sent in by mistake: nobody can delete a run from here, so they are left out
 const ROOT = `projects/${HOME.project}/databases/(default)/documents`, $ = (id) => document.getElementById(id), bad = (code) => Object.assign(new Error(code), { code });
 const el = (tag, text, cls) => { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; if (cls) e.className = cls; return e; };
 const WHY = { refused: '資料庫沒有收下這筆成績。', busy: '今天的使用量滿了，明天再試。', offline: '連不上排行榜，請檢查網路後再試一次。' };
@@ -31,12 +33,16 @@ export class Board {
     $('ranksMap').replaceChildren(...Object.entries(BOARDS).map(([id, name]) => { const l = el('label'), i = el('input'); Object.assign(i, { type: 'radio', name: 'ranksMap', value: id }); i.onchange = () => this.show(id); l.append(i, el('span', name)); return l; }));
     $('openRanks').onclick = () => { G.sound(); this.open(G.opt.diff); }; $('ranksClose').onclick = () => d.close(); d.addEventListener('cancel', (e) => { if (this.must) e.preventDefault(); }); d.addEventListener('close', () => { if (this.must) { d.showModal(); $('ranksWho').focus(); } }); this.owed = []; $('resSend').onclick = () => { G.sound(); this.act?.(); }; $('ranksRename').onclick = () => this.choose(null, true);
     $('ranksForm').onsubmit = (e) => { e.preventDefault(); this.send(); }; $('ranksNo').onclick = () => this.choose(null); $('ranksWho').value = G.saved.who || ''; $('ranksGo').hidden = WEB; $('ranksList').parentElement.hidden = !WEB;
+    // the same name in the settings: kept when the field is left or the settings are closed, never emptied
+    const who = $('setWho'), keep = () => { const n = tidy(who.value), old = G.saved.who || ''; if (n && n !== old) { G.saved.who = n; G.save(); this.named(`好，之後會用「${n}」。`); } else if (!n && old) this.named(`名字不能空白，維持「${old}」。`); else who.value = old; };
+    who.onchange = keep; who.onkeydown = (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); who.blur(); } }; $('settings').addEventListener('close', keep);
   }
+  named(text) { $('setWho').value = this.G.saved.who || ''; $('setWhoNote').textContent = text || (WEB ? '排行榜和連線對決都用這個名字。已經在榜上的成績不會改。' : '連線對決用這個名字。'); }
 
   async top(map, fresh) { // the ten fastest over all cars, each on its present numbers
     const had = this.lists.get(map); if (had && !fresh && performance.now() - had.t < 20000) return had.list;
     const parts = await Promise.all(Object.keys(PERF).map(async (car) => (await ask(`/scores/${map}:runQuery`, { structuredQuery: { from: [{ collectionId: `${car}-${stamp(car, map)}` }], orderBy: [{ field: { fieldPath: 'ms' }, direction: 'ASCENDING' }], limit: TOP } })).flatMap(({ document: q }) => (q ? [{ id: q.name.split('/').pop(), car, name: tidy(q.fields.name?.stringValue || '') || '無名', ms: Number(q.fields.ms?.integerValue), at: q.fields.at?.timestampValue || '' }] : []))));
-    const list = parts.flat().filter((r) => r.ms > 0).sort((a, b) => a.ms - b.ms || (a.at < b.at ? -1 : 1)).slice(0, TOP); this.lists.set(map, { t: performance.now(), list }); return list;
+    const list = parts.flat().filter((r) => r.ms > 0 && !VOID.has(r.id)).sort((a, b) => a.ms - b.ms || (a.at < b.at ? -1 : 1)).slice(0, TOP); this.lists.set(map, { t: performance.now(), list }); return list;
   }
   rank(list, run) { const at = list.findIndex((r) => r.id === run.id); return at >= 0 ? at + 1 : list.filter((r) => r.ms <= run.ms).length + 1; } // past TOP: not on the board
 
