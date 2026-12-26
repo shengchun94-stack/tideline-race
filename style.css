@@ -189,6 +189,38 @@ dialog::backdrop { background: rgba(2, 18, 22, .62); }
 button:disabled { opacity: .5; cursor: default; }
 #resWish { font-weight: 700; color: var(--shell); }
 @media (max-height: 640px) { #duelRoom, #duelGate { gap: 9px; } #duelNo { font-size: 44px; } #duelRoom li { min-height: 32px; padding: 3px 0; } #duelCars span { font-size: 22px; padding: 5px 8px 5px 0; } #duel .seg span { min-height: 36px; } #duel button.main { min-height: 44px; } }
+#ranks { width: min(900px, 95vw); }
+#ranks [hidden], #resWorld[hidden] { display: none; }
+#ranks .seg span { min-height: 40px; font-size: 15px; }
+#ranksCols { display: grid; grid-template-columns: 1.12fr 1fr; gap: 28px; align-items: start; }
+#ranksCols section[hidden] + section { grid-column: 1 / -1; }
+#ranks h2 { font-size: 14px; font-weight: 500; color: rgba(241, 245, 239, .78); margin-bottom: 6px; }
+#ranks ol { list-style: none; padding: 0; }
+#ranks li { display: grid; align-items: center; gap: 9px; height: 31px; border-top: 1px solid rgba(241, 245, 239, .16); font-size: 15px; font-weight: 700; }
+#ranksList li { grid-template-columns: 22px minmax(0, 1fr) 9px 32px 78px; }
+#ranksMine li { grid-template-columns: 13px 78px 9px 32px minmax(0, 1fr); }
+#ranks li.none { grid-template-columns: 22px 1fr; color: rgba(241, 245, 239, .5); font-weight: 500; }
+#ranksMine li.none { grid-template-columns: 1fr; }
+#ranks li b { font: italic 800 18px/1 var(--num); color: rgba(241, 245, 239, .7); }
+#ranks li .who { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#ranks li i { height: 15px; background: var(--c); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .25); }
+#ranks li small { font-size: 13px; font-weight: 500; color: rgba(241, 245, 239, .8); white-space: nowrap; }
+#ranks li time { font: italic 800 21px/1 var(--num); font-variant-numeric: tabular-nums; }
+#ranksList time { text-align: right; }
+#ranks li.new .who, #ranks li.new time { color: var(--shell); }
+#ranks li em { font-style: normal; font-size: 13px; font-weight: 500; text-align: right; color: rgba(241, 245, 239, .74); white-space: nowrap; }
+#ranks li button { justify-self: end; min-height: 26px; padding: 0 10px; font-size: 13px; white-space: nowrap; }
+#ranksForm { display: grid; gap: 9px; padding-top: 14px; }
+#ranksForm label { font-size: 15px; }
+#ranksWho { width: 100%; height: 46px; padding: 0 14px; border: 0; border-radius: 3px; background: rgba(241, 245, 239, .12); font-size: 18px; font-weight: 700; }
+#ranksWho::placeholder { font-weight: 500; font-size: 15px; color: rgba(241, 245, 239, .62); }
+#ranksForm button { min-height: 44px; }
+#ranksNote { margin-top: 12px; font-size: 15px; line-height: 1.5; }
+#ranksGo { display: inline-block; margin-top: 12px; padding: 12px 16px; border-radius: 3px; background: var(--coral); color: #fff; font-weight: 700; text-decoration: none; }
+#resWorld { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; font-size: 16px; font-weight: 700; color: var(--shell); }
+#resWorld button { min-height: 40px; color: var(--foam); }
+@media (max-height: 640px) { #ranks li { height: 26px; } #ranks .seg span { min-height: 32px; } #ranksForm { padding-top: 7px; gap: 6px; } #ranksForm button, #ranksWho { min-height: 38px; height: 38px; } #ranksNote { margin-top: 6px; font-size: 14px; } #ranks button { min-height: 38px; } #ranks li button { min-height: 22px; } }
+@media (max-width: 760px) { #ranksCols { grid-template-columns: 1fr; gap: 14px; } #ranks { overflow: auto; } }
 #info { width: min(820px, 94vw); }
 #info [hidden] { display: none; }
 #info .seg { max-width: 300px; }

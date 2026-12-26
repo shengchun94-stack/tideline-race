@@ -21,6 +21,7 @@ import { Director } from './director.js';
 import { Audio } from './audio.js';
 import { Music } from './music.js';
 import { Records } from './records.js';
+import { Board } from './board.js';
 import { UI } from './ui.js';
 import { Duel } from './duel.js';
 import { pathA, pathB, pathP, pathT, RUNS, Z } from './track.js';
@@ -72,7 +73,7 @@ class Game {
     this.bodies = Object.fromEntries(CARS.map((id) => [id, new CarBody(id)])); this.wheels = new Wheels(S, 6); const w = { bridge: this.bridge }; this.player = new Car(this.opt.car, this.bodies[this.opt.car], w, { isPlayer: true, name: '你', color: '#ffc9a6' }); this.player.assist = 0.7; this.rivals = RIVALS.map((q) => new Car(q.id, new CarBody(q.id, q), w, q)); this.pack = this.rivals; this.net = null; this.cars = [this.player, ...this.rivals]; for (const b of [...Object.values(this.bodies), ...this.rivals.map((c) => c.body)]) { b.group.matrixAutoUpdate = false; S.add(b.group); } await step(0.78, '正在暖胎');
     this.fx = new FX(S, um, 6); this.fx.eye = this.cam.position; this.show = new Show(S); this.show.whale.m.layers.enable(1); this.post = new Post(r); this.director = new Director(this); this.audio.prepare(); await step(0.86, '正在調校引擎聲'); this.music.prepare();
     const L = this.sun; L.castShadow = true; Object.assign(L.shadow.camera, { left: -34, right: 34, top: 34, bottom: -34, near: 1, far: 260 }); L.shadow.bias = -0.0004; L.shadow.normalBias = 0.05; this.quality();
-    addEventListener('resize', () => this.size()); this.bind(); this.duel = new Duel(this); this.pickCar(this.opt.car); this.menu(); await step(0.9, '正在編譯光影'); await this.warm(step); this.sky.prime(); ui.progress(1, '準備出發'); await step(1, '準備出發'); ui.loaded(); this.ready = true;
+    addEventListener('resize', () => this.size()); this.bind(); this.duel = new Duel(this); this.board = new Board(this); this.pickCar(this.opt.car); this.menu(); await step(0.9, '正在編譯光影'); await this.warm(step); this.sky.prime(); ui.progress(1, '準備出發'); await step(1, '準備出發'); ui.loaded(); this.ready = true;
   }
   async warm(step) { // draw every part of the world once so nothing stutters mid-race
     const { cam, scene, post } = this; try { await Promise.race([this.r.compileAsync(scene, cam), new Promise((q) => setTimeout(q, 9000))]); } catch (e) { /* compile on demand */ }
@@ -116,6 +117,7 @@ class Game {
   bind() {
     const ui = this.ui, K = this.keys, game = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'];
     addEventListener('keydown', (e) => {
+      if (e.target.closest?.('input:not([type=radio]):not([type=checkbox]):not([type=range])')) return; // typing a name or a number is not driving
       if (this.state === 'menu') { if (e.code === 'Enter' && !e.repeat && !document.querySelector('dialog[open]') && document.activeElement?.tagName !== 'BUTTON') { e.preventDefault(); this.begin(); } return; } if (e.ctrlKey || e.metaKey || e.altKey) return;
       const live = ['intro', 'count', 'race', 'finish'].includes(this.state) && !this.paused && !$('pause').open; if (live && game.includes(e.code)) e.preventDefault(); if (!K[e.code]) K['t_' + e.code] = this.real; K[e.code] = true; if (e.repeat) return;
       if (e.code === 'KeyM') { this.audio.mute(!this.audio.muted); ui.pop(this.audio.muted ? '已靜音' : '聲音開啟'); }
@@ -163,7 +165,7 @@ class Game {
     const D = this.duel, F = this.net; if (!F) return; if (D.foeFin && !F.done) { F.done = (D.foeFin + 0.01) / 1000; if (this.state === 'race') this.ui.pop('對手衝線'); } D.judge(); const E = D.ending; if (E?.why && !F.out && !F.done) { F.out = true; F.dnf = E.why; if (this.state === 'race' || this.state === 'count') this.ui.pop(`對手${E.why}了，跑完或按 Esc 離開`); } if (this.state === 'results') this.ui.duel(this, this.rows());
   }
   menu() {
-    this.solo(); this.diff = this.opt.diff; this.world2(); this.show.reset(); this.state = 'menu'; this.ts = 1; this.audio.quiet(); this.audio.slow(0); this.music.slow(0); this.music.set('menu'); this.director.fails = 0; this.director.reset(); this.fx.clearDebris(); this.grid(); RUNS[this.diff] ? this.player.reset(RUNS[this.diff], 262, -1) : this.player.reset(pathA, 236, -1.5); this.rivals.forEach((c) => (c.out = true)); this.post.g.water = 0; this.post.g.fade = 0; this.ui.show('menu'); this.bestText(); this.swing = 0; this.menuT = 0; const p = V3(0, 0, 0), l = V3(0, 0, 0), P = this.player; this.rig.play((u, t) => { const a = P.yaw + 0.62 + Math.sin(t * 0.13) * 0.22, r = 7.2 - this.swing * 0.9, o = -1.75 * clamp((innerWidth / innerHeight) * 0.62, 0.2, 1.1); p.set(P.x + Math.cos(a) * r, P.y + 1.1 + Math.sin(t * 0.19) * 0.2, P.z + Math.sin(a) * r); const rx = Math.sin(a), rz = -Math.cos(a); l.set(P.x - rx * -o, P.y + 0.92, P.z - rz * -o); return { p, l, fov: 44 }; }, 1e9); this.post.first = true; $('go').focus({ preventScroll: true });
+    this.solo(); this.diff = this.opt.diff; this.world2(); this.show.reset(); this.state = 'menu'; this.ts = 1; this.audio.quiet(); this.audio.slow(0); this.music.slow(0); this.music.set('menu'); this.director.fails = 0; this.director.reset(); this.fx.clearDebris(); this.grid(); RUNS[this.diff] ? this.player.reset(RUNS[this.diff], 262, -1) : this.player.reset(pathA, 236, -1.5); this.rivals.forEach((c) => (c.out = true)); this.post.g.water = 0; this.post.g.fade = 0; this.ui.show('menu'); this.bestText(); this.board.arrive(); this.swing = 0; this.menuT = 0; const p = V3(0, 0, 0), l = V3(0, 0, 0), P = this.player; this.rig.play((u, t) => { const a = P.yaw + 0.62 + Math.sin(t * 0.13) * 0.22, r = 7.2 - this.swing * 0.9, o = -1.75 * clamp((innerWidth / innerHeight) * 0.62, 0.2, 1.1); p.set(P.x + Math.cos(a) * r, P.y + 1.1 + Math.sin(t * 0.19) * 0.2, P.z + Math.sin(a) * r); const rx = Math.sin(a), rz = -Math.cos(a); l.set(P.x - rx * -o, P.y + 0.92, P.z - rz * -o); return { p, l, fov: 44 }; }, 1e9); this.post.first = true; $('go').focus({ preventScroll: true });
   }
   begin(quick) {
     this.show.reset(); this.sound(); this.audio.pick(); this.diff = this.opt.diff; this.world2(); this.player.assist = { easy: 1, normal: 0.72, hard: 0.42, pass: 0.6, drill: 0.6 }[this.diff]; for (const c of this.rivals) c.assist = c.pure ? this.player.assist : BAND[this.diff].care; this.raceT = 0; this.penalty = 0; this.ts = 1; this.shown = false; this.fresh = null; { const b = this.runs.top(this.diff)[0]; $('bestHud').textContent = b ? `最快 ${fmtTime(b.ms / 1000)}` : ''; } this.toldDry = false; this.director.fails = 0; this.director.reset(); this.fx.clearDebris(); this.grid(); this.rig.shot = null; this.rig.trauma = 0; this.post.g.water = 0; this.post.g.fade = 0; document.activeElement?.blur?.(); if (quick) { this.countdown(); return; } this.state = 'intro'; this.ui.show('intro'); this.ui.film(true); this.music.set('intro'); this.introT = 0; this.shotN = -1; this.audio.whoosh(1);
@@ -193,7 +195,7 @@ class Game {
     const P = this.player; return this.cars.map((c) => { const t = c.done; let dnf = c.dnf || ''; if (!t && !dnf) dnf = this.net ? '還在路上' : this.diff === 'pass' ? '還在下山' : this.diff === 'drill' ? '還在路上' : '沒趕上閘門'; return { me: c === P, tag: c.pure?.tag || '', name: c.name, car: spec(c.id).name, t: t || 1e9 - c.prog, dnf, time: dnf ? dnf + (c.lag > 0.05 ? `，落後 ${c.lag.toFixed(1)} 秒` : '') : fmtTime(t) }; }).sort((a, b) => a.t - b.t);
   }
   showResults() {
-    if (this.shown) return; this.shown = true; this.state = 'results'; this.net ? this.ui.duel(this, this.rows()) : this.ui.results(this, this.rows(), this.fresh); if (!this.net) this.ui.top5(this); this.ui.show('results'); this.music.set('calm'); $('again').focus({ preventScroll: true });
+    if (this.shown) return; this.shown = true; this.state = 'results'; this.net ? this.ui.duel(this, this.rows()) : this.ui.results(this, this.rows(), this.fresh); if (!this.net) this.ui.top5(this); this.board.finish(this.net ? null : this.fresh?.run); this.ui.show('results'); this.music.set('calm'); $('again').focus({ preventScroll: true });
   }
 
   // -- simulation ------------------------------------------------------------

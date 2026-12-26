@@ -10,7 +10,8 @@ const NEVER = ['invalid_argument', 'revoked', 'not_granted', 'capability_disable
 const wait = (ms) => new Promise((f) => setTimeout(f, ms));
 // Every run carries a fingerprint of the car's numbers. Change a car and its older runs leave the list by themselves, but they are kept: nothing here ever deletes a run from the account.
 const LAID = { drill: 'b' }; // a map whose road was laid anew: runs on the old one are kept too, but no longer compared
-const print = (id, map) => { let h = 5381; for (const c of JSON.stringify([PERF[id], id === 'squall' ? SPENT : id === 'rally' ? WAKES : 0])) h = ((h * 33) ^ c.charCodeAt(0)) >>> 0; return h.toString(36) + (LAID[map] || ''); };
+const print = (id, map) => stamp(id, map);
+export const stamp = (id, map) => { let h = 5381; for (const c of JSON.stringify([PERF[id], id === 'squall' ? SPENT : id === 'rally' ? WAKES : 0])) h = ((h * 33) ^ c.charCodeAt(0)) >>> 0; return h.toString(36) + (LAID[map] || ''); };
 const FIRST = { fin: '130o15n', tide: 'pwo5hv', crest: '1a9cpid', squall: 'midois', rally: '19cye4' }; // the numbers in force when runs did not carry a fingerprint yet
 const SINCE = { squall: '2026-12-25T13:52:52', rally: '2026-12-25T15:39:22', tide: '2026-12-25T16:12:35' }; // and since when: an unmarked run from before that was driven on still older numbers
 const mark = (v) => (typeof v.v === 'string' && v.v) || ((v.at || '') < (SINCE[v.car] || '') ? 'old' : FIRST[v.car]), now = (r) => r.v === print(r.car, r.map);
@@ -29,7 +30,11 @@ export class Records {
 
   add(map, t, car, place) { // called on the finish line; tells which of the five it is (0: none) and whether there was anything to beat
     const had = this.top(map).length, r = { id: `run-${map}-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`, map, ms: Math.floor(t * 1000), car, v: print(car, map), place, at: new Date().toISOString() };
-    this.all.set(r.id, r); const rank = this.top(map).indexOf(r) + 1; if (!rank) this.all.delete(r.id); else { this.last = r.id; this.store(); this.push(); } return { rank, had };
+    this.all.set(r.id, r); const rank = this.top(map).indexOf(r) + 1; if (!rank) this.all.delete(r.id); else { this.last = r.id; this.store(); this.push(); } return { rank, had, run: r };
+  }
+
+  bring(list) { // runs carried over from another version of the game; tells how many were new
+    let n = 0; for (const v of Array.isArray(list) ? list.slice(0, 60) : []) { const r = typeof v?.id === 'string' && /^[\w-]{4,60}$/.test(v.id) && read(v.id, v); if (r && now(r) && !this.all.has(r.id)) { this.all.set(r.id, r); n++; } } if (n) { this.store(); this.push(); this.changed(); } return n;
   }
 
   store() { this.keep(this.kept().map((r) => ({ ...r, up: !!r.up }))); }

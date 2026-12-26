@@ -18,6 +18,10 @@ python3 -m http.server 8000
 
 每張圖的前五快紀錄存在瀏覽器裡，關掉也會留著，換一台電腦就看不到。（放在 Claude 上的版本會存到 Claude 帳號。）
 
+## 全服排行榜
+
+每張圖列出所有玩家的前十名，登榜時輸入名字。資料放在 Google Cloud Firestore（免費方案），規則見 `firestore.rules`：只能新增，不能修改或刪除。成績由瀏覽器送出，無法完全防止作假。
+
 ## 檔案
 
 - `index.html`、`style.css`：畫面與介面
