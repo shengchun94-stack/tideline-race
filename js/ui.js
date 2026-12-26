@@ -46,7 +46,7 @@ export class UI {
   hush() { this.el.banner.hidden = true; this.banT = 0; }
   hint(t, dur) { this.el.hint.textContent = t; this.el.hint.hidden = false; this.hintT = dur; }
   pop(t) { const s = document.createElement('span'); s.textContent = t; const p = this.el.pops; if (p.children.length > 2) p.firstChild.remove(); p.append(s); setTimeout(() => s.remove(), 1250); }
-  countdown(n) { const c = this.el.count; c.textContent = ''; if (n === null) return; const b = document.createElement('b'); b.textContent = n || '出發'; b.className = !n ? 'go' : this.digits ? 'num' : 'sr'; /* 3-2-1 is flown by the drones above the gate */ c.append(b); }
+  countdown(n) { const c = this.el.count; c.textContent = ''; if (n === null) return; const b = document.createElement('b'); b.textContent = n || '出發'; b.className = !n ? 'go' : this.digits || this.loud ? 'num' : 'sr'; /* 3-2-1 is flown by the drones above the gate */ c.append(b); }
 
   carCard(id, about) { // the chosen car: a sentence, six bars, and how its strength runs through a race
     const e = this.el.carInfo; if (!e.children.length) { const p = document.createElement('p'), box = document.createElement('div'), cv = document.createElement('canvas'); box.className = 'stats'; for (const n of STATS) { const d = document.createElement('div'); d.className = 'stat'; const s = document.createElement('span'); s.textContent = n; d.append(s, document.createElement('i'), document.createElement('b')); box.append(d); } cv.width = 860; cv.height = 128; cv.id = 'curve'; e.append(p, box, cv); }
