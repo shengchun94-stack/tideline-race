@@ -12,7 +12,7 @@ python3 -m http.server 8000
 
 ## 連線對決
 
-兩台電腦打開同一個遊戲，一台按「開房間」，另一台輸入房號，不用登入。兩個瀏覽器會直接互連，只有配對時會用到 PeerJS 的免費公開配對服務。
+最多 6 人。大家打開同一個遊戲，一個人按「開房間」，其他人輸入房號，不用登入。每個人的瀏覽器直接連到房主，由房主轉送其他人的位置，所以房主最好用網路最穩的那台電腦。只有配對時會用到 PeerJS 的免費公開配對服務。
 
 ## 紀錄
 
@@ -25,5 +25,5 @@ python3 -m http.server 8000
 ## 檔案
 
 - `index.html`、`style.css`：畫面與介面
-- `js/`：遊戲程式（`vehicle.js` 車輛與駕駛、`track.js` 賽道、`director.js` 演出、`duel.js` 連線對決、`direct.js` 兩台瀏覽器直接互連）
+- `js/`：遊戲程式（`vehicle.js` 車輛與駕駛、`track.js` 賽道、`director.js` 演出、`duel.js` 連線對決、`direct.js` 瀏覽器之間直接互連）
 - `lib/`：three.js（MIT 授權，見 `lib/three-LICENSE.txt`）、PeerJS（MIT 授權，見 `lib/peerjs-LICENSE.txt`）

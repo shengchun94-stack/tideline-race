@@ -93,7 +93,8 @@ body.film #hud { opacity: 0; }
 #pos.up { animation: posUp .5s; }
 @keyframes posUp { 0% { color: var(--lagoon); transform: translateY(-9px) scale(1.12); } 100% { color: var(--foam); transform: none; } }
 #board { list-style: none; padding: 0; margin-top: 12px; display: grid; gap: 2px; font-size: 15px; font-weight: 700; width: 196px; }
-#board li { display: grid; grid-template-columns: 18px 6px 1fr auto; gap: 8px; align-items: center; height: 26px; }
+#board li { display: grid; grid-template-columns: 18px 6px minmax(0, 1fr) auto; gap: 8px; align-items: center; height: 26px; }
+#board li b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #board li i { width: 6px; height: 16px; background: var(--c); }
 #board li em { font: italic 600 17px/1 var(--num); opacity: .92; }
 #board li span { font: italic 800 18px/1 var(--num); }
@@ -159,7 +160,7 @@ dialog { margin: auto; border: 0; padding: 28px 30px 30px; width: min(440px, 92v
 dialog[open] { display: grid; gap: 16px; }
 dialog::backdrop { background: rgba(2, 18, 22, .62); }
 #setup > .row { flex-wrap: nowrap; gap: 9px; } #setup > .row button { padding-left: 15px; padding-right: 15px; white-space: nowrap; } #setup > .row button.main { padding-left: 26px; padding-right: 26px; }
-#duel { width: min(560px, 94vw); }
+#duel { width: min(560px, 94vw); } #duel:has(#duelRoom:not([hidden])) { width: min(980px, 95vw); }
 #duelGate, #duelRoom { display: grid; gap: 16px; justify-items: start; }
 #duelForm { display: grid; grid-template-columns: 170px auto; gap: 8px 12px; align-items: center; }
 #duelForm label { grid-column: 1 / -1; font-size: 15px; }
@@ -167,18 +168,23 @@ dialog::backdrop { background: rgba(2, 18, 22, .62); }
 #duelCode::placeholder { font: 500 16px/1 var(--body); letter-spacing: 0; color: rgba(241, 245, 239, .62); }
 #duelMsg { min-height: 25px; } #duelMsg.bad { color: #ff9a7c; }
 #duelMsg:empty, #duelNote:empty, #duelOpen:empty, #duelNear:empty { display: none; }
-#duelRoom > * { width: 100%; }
+#duelRoom > * { width: 100%; } #duelRoom > div:not(.row) { display: grid; gap: 14px; align-content: start; }
+@media (min-width: 760px) { #duelRoom { grid-template-columns: 1fr 1fr; gap: 16px 34px; } #duelRoom > .row { grid-column: 1 / -1; } }
 #duelNum { display: flex; align-items: baseline; gap: 14px; }
 #duelNo { font: italic 900 64px/.9 var(--num); letter-spacing: 4px; color: var(--shell); user-select: text; -webkit-user-select: text; }
 #duelRoom ul { list-style: none; padding: 0; }
-#duelRoom li { display: grid; grid-template-columns: 64px 1fr auto; align-items: baseline; min-height: 40px; padding: 7px 0; border-top: 1px solid rgba(241, 245, 239, .18); }
-#duelRoom li span { font: 400 23px/1 var(--show); }
-#duelRoom li em { font-style: normal; font-weight: 700; color: rgba(241, 245, 239, .74); }
+#duelRoom li { display: grid; grid-template-columns: 22px minmax(0, 1.3fr) minmax(0, 1fr) 52px 92px; align-items: center; min-height: 38px; padding: 5px 0; border-top: 1px solid rgba(241, 245, 239, .18); }
+#duelRoom li[hidden] { display: none; }
+#duelRoom li i { width: 11px; height: 18px; border-radius: 2px; background: var(--c); }
+#duelRoom li b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#duelRoom li u { text-decoration: none; font-size: 15px; color: var(--shell); }
+#duelRoom li span { font: 400 22px/1 var(--show); }
+#duelRoom li em { text-align: right; font-size: 15px; font-style: normal; font-weight: 700; color: rgba(241, 245, 239, .74); }
 #duelRoom li.good em { color: var(--lagoon); }
 #duelCars { display: grid; grid-template-columns: repeat(5, 1fr); }
 #duelCars label { position: relative; cursor: pointer; }
 #duelCars input { position: absolute; opacity: 0; inset: 0; width: 100%; height: 100%; cursor: pointer; }
-#duelCars span { display: grid; gap: 6px; padding: 8px 10px 8px 0; font: 400 25px/1 var(--show); color: rgba(241, 245, 239, .66); border-top: 3px solid rgba(241, 245, 239, .28); }
+#duelCars span { display: grid; gap: 6px; padding: 8px 6px 8px 0; font: 400 23px/1 var(--show); white-space: nowrap; color: rgba(241, 245, 239, .66); border-top: 3px solid rgba(241, 245, 239, .28); }
 #duelCars span i { display: block; width: 34px; height: 7px; border-radius: 1px; background: var(--c); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .25); }
 #duelCars label:hover span { color: #fff; }
 #duelCars input:checked + span { color: #fff; border-color: var(--coral); }

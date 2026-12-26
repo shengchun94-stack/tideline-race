@@ -1,6 +1,8 @@
 // Rooms without an account, for the public site: the two browsers talk straight to each other. A free public matchmaking service only introduces them; nothing of the race passes through it.
 // The calls are the same as those of the platform's rooms, so duel.js does not care which kind it holds.
-const PRE = 'tideline-duel-1-', FAST = 77, wait = (ms) => new Promise((f) => setTimeout(f, ms)), bad = (code) => Object.assign(new Error(code), { code });
+// Every guest is connected to the host only. The host passes on what the guests say, so that everybody sees everybody.
+// Two kinds of news: what changes all the time (QUICK) goes by a channel that drops late messages, everything else by one that never loses any.
+const PRE = 'tideline-duel-1-', FAST = 77, MOST = 8, QUICK = ['t', 'u', 'x', 'echo', 'ping'], plain = (m) => !!m && typeof m === 'object' && !Array.isArray(m), wait = (ms) => new Promise((f) => setTimeout(f, ms)), bad = (code) => Object.assign(new Error(code), { code });
 let lib = null; const load = () => (lib ||= new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'lib/peerjs.min.js'; s.onload = () => ok(window.Peer); s.onerror = () => { lib = null; no(bad('broken')); }; document.head.append(s); }));
 const live = new Set(); addEventListener('pagehide', () => live.forEach((r) => r.leave()));
 
@@ -17,27 +19,47 @@ class Room {
   }
   async again() { for (let i = 0; !this.dead && this.peer.disconnected && !this.peer.destroyed; i++) { await wait(Math.min(15000, 1500 * (i + 1))); if (!this.dead && this.peer.disconnected && !this.peer.destroyed) try { this.peer.reconnect(); } catch { /* next round */ } } }
   online() { return !this.peer.disconnected; }
-  add(c) { // a connection that is open: a second, faster channel drops late messages instead of waiting for them
-    const w = { c, at: Date.now(), state: {}, quick: null }; this.ways.set(c.peer, w); const take = (m) => { if (this.dead || !m || typeof m !== 'object' || Array.isArray(m)) return; w.state = m; w.at = Date.now(); this.tell(); };
-    try { const q = c.peerConnection.createDataChannel('fast', { negotiated: true, id: FAST, ordered: false, maxRetransmits: 0 }); q.onmessage = (e) => { if (typeof e.data === 'string' && e.data.length < 8000) try { take(JSON.parse(e.data)); } catch { /* not ours */ } }; w.quick = q; } catch { /* the first channel does it all */ }
-    c.on('data', take); const gone = () => { if (this.ways.get(c.peer) === w) { this.ways.delete(c.peer); this.tell(); } }; c.on('close', gone); c.on('error', gone); this.send(w, true); this.tell();
+  add(c) { // a connection that is open
+    const w = { c, k: (this.count = (this.count || 0) + 1), at: Date.now(), slow: {}, fast: {}, state: {}, others: new Map(), gone: new Map(), told: '', sent: 0, quick: null }; this.ways.set(c.peer, w);
+    try { const q = c.peerConnection.createDataChannel('fast', { negotiated: true, id: FAST, ordered: false, maxRetransmits: 0 }); q.onmessage = (e) => { if (typeof e.data === 'string' && e.data.length < 16000) try { this.take(w, JSON.parse(e.data), true); } catch { /* not ours */ } }; w.quick = q; } catch { /* the first channel does it all */ }
+    c.on('data', (m) => this.take(w, m, false)); const gone = () => { if (this.ways.get(c.peer) === w) { this.ways.delete(c.peer); this.post(); this.tell(); } }; c.on('close', gone); c.on('error', gone); this.post(); this.flush(w); this.tell();
   }
-  send(w, sure) { const q = w.quick; if (!sure && q?.readyState === 'open') { if (q.bufferedAmount < 6000) try { q.send(JSON.stringify(this.mine)); } catch { /* closing */ } } else if (w.c.open && (w.c.dataChannel?.bufferedAmount || 0) < 20000) try { w.c.send(this.mine); } catch { /* closing */ } }
-  build() { const one = (peer, presence, own, updatedAt) => ({ peer, by: null, isMe: own, sameTab: own, kind: 'viewer', guest: false, presence, updatedAt }); this.snap = [one(this.me, this.mine, true, Date.now()), ...[...this.ways].map(([id, w]) => one(id, w.state, false, w.at))]; }
+  take(w, m, quick) {
+    if (this.dead || !plain(m)) return; const { rs, rf, q, ...own } = m; w.at = Date.now();
+    if (quick || q === 1) {
+      if (!(own.t <= w.fast.t)) { w.fast = own; w.state = { ...w.slow, ...own }; }
+      if (!this.hosting && Array.isArray(rf)) for (const e of rf.slice(0, MOST)) { const o = Array.isArray(e) && w.others.get(e[0]); if (o && !(e[1] <= o.fast.t)) { o.fast = { t: e[1], u: e[2], x: e[3], ping: e[4] }; o.state = { ...o.slow, ...o.fast }; o.at = Date.now(); } }
+      if (this.hosting) { const t = performance.now(); for (const v of this.ways.values()) if (v !== w && t - v.sent > 90) this.flush(v); } /* normally the host's own news takes these along; when its page is in the background they go by themselves */
+    } else {
+      w.slow = own; w.state = { ...own, ...w.fast }; if (this.hosting) this.post();
+      else if (Array.isArray(rs)) { const was = w.others; w.others = new Map(); for (const e of rs.slice(0, MOST)) if (Array.isArray(e) && typeof e[1] === 'string' && plain(e[2])) { const o = was.get(e[0]) || { fast: {}, at: Date.now() }; o.id = e[1]; o.slow = e[2]; o.state = { ...o.slow, ...o.fast }; w.others.set(e[0], o); } }
+    }
+    this.tell();
+  }
+  post() { // the lasting news: always whole, sent only when something in it is new
+    if (this.dead) return; const mine = {}; for (const k in this.mine) if (!QUICK.includes(k)) mine[k] = this.mine[k];
+    for (const w of this.ways.values()) { const m = this.hosting ? { ...mine, rs: [...this.ways].filter(([, v]) => v !== w).map(([id, v]) => [v.k, id, v.slow]) } : mine, key = JSON.stringify(m); if (key !== w.told && w.c.open) try { w.c.send(m); w.told = key; } catch { /* closing */ } }
+  }
+  flush(w) { // the fleeting news, with the latest of the others on board
+    const m = {}, q = w.quick; for (const k of QUICK) if (this.mine[k] !== undefined) m[k] = this.mine[k];
+    if (this.hosting) { m.rf = []; for (const v of this.ways.values()) if (v !== w && v.fast.t !== undefined && w.gone.get(v.k) !== v.fast.t) { w.gone.set(v.k, v.fast.t); m.rf.push([v.k, v.fast.t, v.fast.u ?? null, v.fast.x ?? null, v.fast.ping ?? null]); } }
+    w.sent = performance.now(); if (q?.readyState === 'open') { if (q.bufferedAmount < 12000) try { const text = JSON.stringify(m); this.bytes = (this.bytes || 0) + text.length; q.send(text); } catch { /* closing */ } } else if (w.c.open && (w.c.dataChannel?.bufferedAmount || 0) < 20000) try { w.c.send({ ...m, q: 1 }); } catch { /* closing */ }
+  }
+  build() { const one = (peer, presence, own, updatedAt) => ({ peer, by: null, isMe: own, sameTab: own, kind: 'viewer', guest: false, presence, updatedAt }), all = [one(this.me, this.mine, true, Date.now())]; for (const [id, w] of this.ways) { all.push(one(id, w.state, false, w.at)); for (const o of w.others.values()) if (o.id !== this.me) all.push(one(o.id, o.state, false, o.at)); } this.snap = all; }
   tell() { this.build(); for (const [f] of [...this.ears]) f({ peers: this.snap }); }
   end(code) { if (this.dead) return; const ears = this.ears; this.leave(); for (const [, f] of ears) f?.(bad(code)); }
 
   peers() { return this.snap; }
   onPeers(f, lost) { const e = [f, lost]; this.ears.push(e); setTimeout(() => { if (this.ears.includes(e)) f({ peers: this.snap }); }); return () => { this.ears = this.ears.filter((q) => q !== e); }; }
-  async presence(patch) { if (this.dead) throw bad('invalid_argument'); const m = { ...this.mine, ...patch }; for (const k in m) if (m[k] === null || m[k] === undefined) delete m[k]; this.mine = m; for (const w of this.ways.values()) this.send(w); }
+  async presence(patch) { if (this.dead) throw bad('invalid_argument'); const m = { ...this.mine, ...patch }; for (const k in m) if (m[k] === null || m[k] === undefined) delete m[k]; this.mine = m; this.post(); for (const w of this.ways.values()) this.flush(w); }
   async leave() { if (this.dead) return; this.dead = true; this.ears = []; live.delete(this); this.peer.destroy(); }
 }
 
 export const api = {
   web: true, connected: () => true, peers: () => [], onPeers: () => () => {}, presence: async () => {},
-  async host(name) { const p = await register(PRE + name), r = new Room(name, p); p.on('connection', (c) => { if (r.ways.size > 4) { c.close(); return; } c.on('open', () => r.add(c)); }); return r; },
+  async host(name) { const p = await register(PRE + name), r = new Room(name, p); r.hosting = true; p.on('connection', (c) => { if (r.ways.size >= MOST) { c.close(); return; } /* a few more than there are seats: they are told that the room is full */ c.on('open', () => r.add(c)); }); return r; },
   async join(name) {
-    const p = await register(`${PRE}g-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`), r = new Room(name, p), c = p.connect(PRE + name, { reliable: false, serialization: 'json' });
+    const p = await register(`${PRE}g-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`), r = new Room(name, p), c = p.connect(PRE + name, { reliable: true, serialization: 'json' });
     try { await new Promise((ok, no) => { const t = setTimeout(() => no(bad('blocked')), 20000), stop = (e) => { clearTimeout(t); no(bad(e)); }; p.on('error', (e) => { if (e.type === 'peer-unavailable') stop('no_room'); else if (e.type === 'webrtc') stop('blocked'); }); c.on('error', () => stop('blocked')); c.on('close', () => stop('blocked')); c.on('open', () => { clearTimeout(t); r.add(c); ok(); }); }); return r; } catch (e) { r.leave(); throw e; }
   },
 };

@@ -216,7 +216,7 @@ const geo = new THREE.IcosahedronGeometry(0.7, 4), mat = new THREE.ShaderMateria
     const orbit = () => rig.play((u, t) => { const a = P.yaw + 2.5 + t * 0.09, r = 6.6 + Math.sin(t * 0.21) * 0.8; p.set(P.x + Math.cos(a) * r, P.y + 1.2 + Math.sin(t * 0.17) * 0.3, P.z + Math.sin(a) * r); const w = 1.75 * clamp((innerWidth / innerHeight) * 0.6, 0.2, 1.1); l.set(P.x - Math.sin(a) * w, P.y + 1.22, P.z + Math.cos(a) * w); return { p, l, fov: 44 }; }, 1e6, {});
     rig.play((u, t) => { p.copy(a0); l.set(lerp(P.x, 0, smooth(0.35, 0.8, t)), lerp(P.y + 1, 44, smooth(hold + 0.4, hold + 1.4, t)), 0); return { p, l, fov: 62 }; }, 1.75 + hold, { end: () => { g.post.first = true; rig.play((u, t) => { const e = smooth(0, 5.6, t); p.set(112 + e * 34, 36.2 + e * 3.5, 1.5); l.set(0, 73 - e * 15, -9 + e * 5); return { p, l, fov: 64 - e * 8, roll: 0.02 * Math.sin(t * 0.8) }; }, 5.6, { end: () => { g.post.first = true; ui.film(false); orbit(); g.showResults(); } }); } });
   }
-  late() { return (this.g.net ? [this.g.net] : this.g.rivals).filter((c) => !c.out && !c.done && c.lap === 2 && c.path === pathA && pathA.len - c.s < 230); } // rivals who can still make it through the gate
+  late() { return (this.g.net || this.g.rivals).filter((c) => !c.out && !c.done && c.lap === 2 && c.path === pathA && pathA.len - c.s < 230); } // rivals who can still make it through the gate
   finale(dt) { // after the line: the wave breaks against the wall
     if (this.finT < 0) return; const g = this.g, { fx, rig, audio } = g, t0 = this.finT; this.finT += dt; const t = this.finT, X = this.c / KX;
     if (X > -60 && !this.slam) { this.slam = 1e-3; audio.impact(1.8, false); audio.splash(2); audio.quake(4, 1.3); rig.kick(1.1); g.post.g.flash = Math.max(g.post.g.flash, 0.12); }

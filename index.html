@@ -8,8 +8,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@1,600;1,800;1,900&family=Noto+Sans+TC:wght@400;500;700;900&family=WDXL+Lubrifont+TC&display=swap">
-<link rel="stylesheet" href="style.css?v=199cad6658">
-<script type="importmap">{"imports": {"three": "./lib/three.module.min.js", "./js/audio.js": "./js/audio.js?v=fd2a324b8e", "./js/blaze.js": "./js/blaze.js?v=5227f16d37", "./js/board.js": "./js/board.js?v=9a55bbb7e6", "./js/bolts.js": "./js/bolts.js?v=aa38072ac0", "./js/bridge.js": "./js/bridge.js?v=27adccd8f9", "./js/camera.js": "./js/camera.js?v=3eb26c3ad9", "./js/cars.js": "./js/cars.js?v=c55daadb56", "./js/city.js": "./js/city.js?v=1228968694", "./js/cull.js": "./js/cull.js?v=c1b850bbc7", "./js/direct.js": "./js/direct.js?v=321e2a0322", "./js/director.js": "./js/director.js?v=3b4f86fa70", "./js/drill.js": "./js/drill.js?v=fb3887573f", "./js/duel.js": "./js/duel.js?v=4bc1f959ef", "./js/fx.js": "./js/fx.js?v=753ae8667b", "./js/geo.js": "./js/geo.js?v=51cea8e2f8", "./js/gfx.js": "./js/gfx.js?v=7c3e680389", "./js/looks.js": "./js/looks.js?v=3459a9c9e3", "./js/main.js": "./js/main.js?v=49d58eac5b", "./js/music.js": "./js/music.js?v=177f380dd8", "./js/ocean.js": "./js/ocean.js?v=f51ee93625", "./js/pass.js": "./js/pass.js?v=1073557081", "./js/post.js": "./js/post.js?v=65fcece6bd", "./js/probe.js": "./js/probe.js?v=573ccf6f8a", "./js/records.js": "./js/records.js?v=c5f407cccc", "./js/road.js": "./js/road.js?v=3019c59e24", "./js/setpieces.js": "./js/setpieces.js?v=e5bf6d3c65", "./js/show.js": "./js/show.js?v=2de5693b57", "./js/sky.js": "./js/sky.js?v=c1cb3980e3", "./js/terrain.js": "./js/terrain.js?v=4c055bea1e", "./js/track.js": "./js/track.js?v=5fc6ba133f", "./js/ui.js": "./js/ui.js?v=bc297de32e", "./js/util.js": "./js/util.js?v=1aee5b995b", "./js/vehicle.js": "./js/vehicle.js?v=6e28e9518f", "./js/world.js": "./js/world.js?v=fcf6731581"}}</script>
+<link rel="stylesheet" href="style.css?v=07c68f21f5">
+<script type="importmap">{"imports": {"three": "./lib/three.module.min.js", "./js/audio.js": "./js/audio.js?v=fd2a324b8e", "./js/blaze.js": "./js/blaze.js?v=5227f16d37", "./js/board.js": "./js/board.js?v=9a55bbb7e6", "./js/bolts.js": "./js/bolts.js?v=aa38072ac0", "./js/bridge.js": "./js/bridge.js?v=27adccd8f9", "./js/camera.js": "./js/camera.js?v=3eb26c3ad9", "./js/cars.js": "./js/cars.js?v=9b01dea404", "./js/city.js": "./js/city.js?v=1228968694", "./js/cull.js": "./js/cull.js?v=c1b850bbc7", "./js/direct.js": "./js/direct.js?v=9499efd325", "./js/director.js": "./js/director.js?v=25282aee3d", "./js/drill.js": "./js/drill.js?v=fb3887573f", "./js/duel.js": "./js/duel.js?v=4899273cec", "./js/fx.js": "./js/fx.js?v=753ae8667b", "./js/geo.js": "./js/geo.js?v=51cea8e2f8", "./js/gfx.js": "./js/gfx.js?v=7c3e680389", "./js/looks.js": "./js/looks.js?v=3459a9c9e3", "./js/main.js": "./js/main.js?v=0c00635cfa", "./js/music.js": "./js/music.js?v=177f380dd8", "./js/ocean.js": "./js/ocean.js?v=f51ee93625", "./js/pass.js": "./js/pass.js?v=1073557081", "./js/post.js": "./js/post.js?v=65fcece6bd", "./js/probe.js": "./js/probe.js?v=573ccf6f8a", "./js/records.js": "./js/records.js?v=c5f407cccc", "./js/road.js": "./js/road.js?v=3019c59e24", "./js/setpieces.js": "./js/setpieces.js?v=e5bf6d3c65", "./js/show.js": "./js/show.js?v=2de5693b57", "./js/sky.js": "./js/sky.js?v=c1cb3980e3", "./js/terrain.js": "./js/terrain.js?v=4c055bea1e", "./js/track.js": "./js/track.js?v=5fc6ba133f", "./js/ui.js": "./js/ui.js?v=ee4090df1e", "./js/util.js": "./js/util.js?v=1aee5b995b", "./js/vehicle.js": "./js/vehicle.js?v=6e28e9518f", "./js/world.js": "./js/world.js?v=fcf6731581"}}</script>
 </head>
 <body data-state="load">
 <canvas id="view" aria-label="潮線狂飆 3D 賽車畫面"></canvas>
@@ -113,21 +113,21 @@
 <dialog id="duel" aria-labelledby="duelHead">
   <h1 id="duelHead">連線對決</h1>
   <div id="duelGate">
-    <p id="duelHow">兩台筆電都要登入 Claude，用同一個帳號最穩。一台開房間，另一台輸入房號。</p>
+    <p id="duelHow">最多 6 人。每台筆電都要登入 Claude，用同一個帳號最穩。一個人開房間，其他人輸入房號。</p>
     <button type="button" id="duelNew" class="main">開房間</button>
-    <form id="duelForm"><label for="duelCode">或輸入對方的房號</label><input id="duelCode" inputmode="numeric" autocomplete="off" placeholder="4 個數字"><button id="duelJoin">加入</button></form>
+    <form id="duelForm"><label for="duelCode">或輸入房主的房號</label><input id="duelCode" inputmode="numeric" autocomplete="off" placeholder="4 個數字"><button id="duelJoin">加入</button></form>
     <p id="duelMsg" aria-live="polite"></p>
     <div class="row" id="duelOpen"></div>
     <p id="duelNear" aria-live="polite"></p>
   </div>
   <div id="duelRoom" hidden>
-    <p id="duelNum"><span>房號</span><b id="duelNo"></b></p>
-    <ul aria-live="polite"><li id="duelMe"><b></b><span></span><em></em></li><li id="duelFoe"><b></b><span></span><em></em></li></ul>
-    <fieldset><legend>選車</legend><div id="duelCars"></div></fieldset>
+    <div><p id="duelNum"><span>房號</span><b id="duelNo"></b></p>
+    <ul id="duelList" aria-live="polite"><li hidden><i></i><b></b><span></span><u></u><em></em></li><li hidden><i></i><b></b><span></span><u></u><em></em></li><li hidden><i></i><b></b><span></span><u></u><em></em></li><li hidden><i></i><b></b><span></span><u></u><em></em></li><li hidden><i></i><b></b><span></span><u></u><em></em></li><li hidden><i></i><b></b><span></span><u></u><em></em></li></ul></div>
+    <div><fieldset><legend>選車</legend><div id="duelCars"></div></fieldset>
     <fieldset><legend id="duelMapHead">地圖</legend><div class="seg"><label><input type="radio" name="duelMap" value="normal"><span>潮港環線</span></label><label><input type="radio" name="duelMap" value="pass"><span>霧鳴嶺</span></label><label><input type="radio" name="duelMap" value="drill"><span>白鹽灘</span></label></div></fieldset>
     <p id="duelTip"></p>
-    <p id="duelNote" aria-live="polite"></p>
-    <div class="row"><button type="button" id="duelOk" class="main">準備</button><button type="button" id="duelOut">離開房間</button></div>
+    <p id="duelNote" aria-live="polite"></p></div>
+    <div class="row"><button type="button" id="duelOk" class="main">準備</button><button type="button" id="duelForce" hidden>不等其他人，先開始</button><button type="button" id="duelOut">離開房間</button></div>
   </div>
   <div class="row"><button type="button" id="duelClose">回主選單</button></div>
 </dialog>
@@ -162,6 +162,6 @@
   <div class="row"><button type="button" id="infoClose" class="main">知道了</button></div>
 </dialog>
 <section id="fatal" hidden><h1>無法啟動 3D 畫面</h1><p id="fatalText"></p></section>
-<script type="module" src="js/main.js?v=49d58eac5b"></script>
+<script type="module" src="js/main.js?v=0c00635cfa"></script>
 </body>
 </html>

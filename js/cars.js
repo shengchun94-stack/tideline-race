@@ -161,6 +161,7 @@ const shift = (c) => { const h = {}; c.getHSL(h); return new THREE.Color().setHS
 const geoCache = {}, farCache = {}, shadeCache = {}, shadeMat = new THREE.MeshBasicMaterial();
 export const SHADE = 2; // layer of the plain shapes that only cast shadows
 export class CarBody {
+  wear(paint, accent, number) { const u = this.u; u.uPaint.value.set(paint); u.uPaint2.value.copy(shift(u.uPaint.value)); u.uAcc.value.set(accent); if (this.no !== number) { this.no = number; u.uNum.value.dispose(); u.uNum.value = numberTex(number, '#0c0f11', '#f3f4ef'); } } // another driver's colours
   lod(d) { const f = d > (this.far.visible ? 54 : 60); this.far.visible = f; this.mesh.visible = !f; }
   constructor(id, { paint, accent, number } = {}) {
     const S = SPEC[id]; this.id = id; this.S = S; const g = geoCache[id] || (geoCache[id] = carGeometry(id));
