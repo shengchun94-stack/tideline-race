@@ -2,6 +2,8 @@
 import * as THREE from 'three';
 import { clamp, lerp, damp, smooth, wrapAngle, noise2 } from './util.js';
 
+// The view in the player's hairpin technique: how much of the body's angle it takes on, the most it turns away from the way the car goes (rad), and how far it looks ahead of its own lag (s).
+const VIEW = globalThis.VIEWK || { follow: 0.75, most: 1.02, lead: 0.1 };
 export class Rig {
   constructor(cam) { this.cam = cam; this.mode = 0; this.yaw = 0; this.dist = 6.6; this.shake = 0; this.trauma = 0; this.fov = 64; this.roll = 0; this.t = 0; this.pos = new THREE.Vector3(); this.look = new THREE.Vector3(); this.vel = new THREE.Vector3(); this.last = new THREE.Vector3(); this.shot = null; this.blend = 0; this.hy = 0; this.amount = 1; this.y = 0; this.punch = 0; this.far = 0; this.wide = 0; /* set by the awakening: metres and degrees on top */ }
   kick(v) { this.trauma = Math.min(1.2, this.trauma + v); }
@@ -9,11 +11,11 @@ export class Rig {
   play(fn, dur, o = {}) { this.shot = { fn, dur, t: 0, ...o }; }
   chase(car, dt, back, hard) {
     const v = Math.abs(car.v), k = smooth(5, 88, v), B = car.jet || 0; // In the player's hairpin technique the view swings into the bend with the nose, half way, so the car still stands across the picture; it comes back as the car straightens.
-    const hair = car.hook && car.raw ? 1 : 0; this.hair = hard ? hair : damp(this.hair || 0, hair, hair ? 12 : 3.5, dt); if (this.hair < 0.002) this.hair = 0; const W = this.hair, side = clamp(car.beta * 0.32, -0.2, 0.2);
-    const ty = car.psi + side + W * (clamp(car.beta * 0.5, -0.72, 0.72) - side) + car.st * 0.05; let d = wrapAngle(ty - this.yaw), rate = car.dr ? 5.2 : 8.5; if (W) rate += W * (10 - rate); this.yaw += d * (hard ? 1 : 1 - Math.exp(-rate * dt));
+    const hair = car.hook && car.raw ? 1 : 0; this.hair = hard ? hair : damp(this.hair || 0, hair, hair ? 12 : 3.5, dt); if (this.hair < 0.002) this.hair = 0; const W = this.hair, side = clamp(car.beta * 0.32, -0.2, 0.2); this.turn = hard ? 0 : damp(this.turn || 0, clamp(car.om, -3, 3), 6, dt);
+    const ty = car.psi + side + W * (clamp(car.beta * VIEW.follow, -VIEW.most, VIEW.most) + this.turn * VIEW.lead - side) + car.st * 0.05; let d = wrapAngle(ty - this.yaw), rate = car.dr ? 5.2 : 8.5; if (W) rate += W * (10 - rate); this.yaw += d * (hard ? 1 : 1 - Math.exp(-rate * dt));
     this.y = hard ? car.y : damp(this.y, car.y, car.air ? 7 : 22, dt); const near = this.mode === 1; const pull = clamp(car.ax * 0.018, -0.5, 0.6);
     this.dist = hard ? 6.4 : damp(this.dist, (near ? 5.0 : 6.35) + k * 0.5 + B * 0.95 + pull, 5, dt); const H = near ? 1.55 : 2.02; const yaw = this.yaw + (back ? Math.PI : 0), c = Math.cos(yaw), s = Math.sin(yaw), P = this.pos, L = this.look;
-    if (this.mode === 2 && !back) { const m = car.m.elements; P.set(m[12] + m[0] * 0.34 + m[4] * 1.44, m[13] + m[1] * 0.34 + m[5] * 1.44, m[14] + m[2] * 0.34 + m[6] * 1.44); const over = Math.sign(car.beta) * Math.max(0, Math.abs(car.beta) - 0.72), c2 = Math.cos(over), s2 = Math.sin(over); L.set(P.x + (m[0] * c2 + m[2] * s2) * 20, P.y + m[1] * 20 - 2.6, P.z + (m[2] * c2 - m[0] * s2) * 20); /* far across the road the driver looks where the car is going */ /* on the front edge of the roof: closer than 0.3 m the body would be cut open */ }
+    if (this.mode === 2 && !back) { const m = car.m.elements; P.set(m[12] + m[0] * 0.34 + m[4] * 1.44, m[13] + m[1] * 0.34 + m[5] * 1.44, m[14] + m[2] * 0.34 + m[6] * 1.44); const over = Math.sign(car.beta) * Math.max(0, Math.abs(car.beta) - VIEW.most), c2 = Math.cos(over), s2 = Math.sin(over); L.set(P.x + (m[0] * c2 + m[2] * s2) * 20, P.y + m[1] * 20 - 2.6, P.z + (m[2] * c2 - m[0] * s2) * 20); /* far across the road the driver looks where the car is going */ /* on the front edge of the roof: closer than 0.3 m the body would be cut open */ }
     else { const slope = clamp(car.sF * Math.cos(car.beta), -0.3, 0.3); const D = this.dist + this.far * this.amount; P.set(car.x - c * D, this.y + H - (back ? -slope : slope) * D * 0.72, car.z - s * D); L.set(car.x + c * 9, this.y + 1.0 + (back ? -slope : slope) * 8.5, car.z + s * 9); }
     this.fov = hard ? 64 : damp(this.fov, (this.mode === 2 ? 72 : 61) + k * 14 + B * 12, B > 0.3 ? 5 : 3.2, dt); this.roll = damp(this.roll, clamp(-car.om * 0.035 - car.beta * 0.045, -0.06, 0.06), 5, dt);
     return k;
