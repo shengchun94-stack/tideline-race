@@ -96,7 +96,7 @@ const geo = new THREE.IcosahedronGeometry(0.7, 4), mat = new THREE.ShaderMateria
     this.hum(s, p);
   }
   yard(s, ui) { // one line for each kind of machine, before the first of it
-    const TELL = { belt: '輸送帶：綠色加速，紅色減速', anchor: '擺錨：看它往哪邊擺，從另一邊過', block: '滑動貨櫃：往另一側閃', gate: '閘門：走綠燈那一側', vent: '蒸氣井：壓到噴發會彈到空中，可以集氣', bridge: '斷橋：直直衝過去，不用煞車' };
+    const TELL = { belt: '輸送帶：綠色加速，紅色減速', anchor: '擺錨：看它往哪邊擺，從另一邊過', block: '滑動貨櫃：往另一側閃', gate: '閘門：走綠燈那一側', vent: '蒸氣井：壓到噴發會彈到空中，可以集氣', bridge: '斷橋：直直衝過去，不用煞車', press: '沖壓機：走亮綠燈的位置，警示框閃就要落下', post: '升降柱：從綠圈上面過，紅圈是柱子', shift: '橫向輸送帶：會把車往旁邊帶，往反方向修正', magnet: '磁吊：亮藍光時會把車吸過去', shot: '彈射軌：亮金光時走正中間，直接加速', wagon: '軌道車：燈閃代表要過，看它往哪邊開' };
     for (const w of WORKS) { const g = w.s - s; if (g > 150) break; if (g < 40 || !TELL[w.kind] || ui.hintT > 0.4) continue; if (this.once('m-' + w.kind)) { ui.hint(TELL[w.kind], 2.6); break; } }
   }
   hum(s, p) { this.g.audio.bed({ rain: 0, sea: p === pathD ? 0.5 : 0, wave: 0, siren: 0, tun: 0, crowd: smooth(170, 20, Math.min(Math.abs(s - p.start), Math.abs(s - p.end))) * (this.g.state === 'menu' ? 0 : 0.8) }); }
