@@ -255,7 +255,7 @@ class Game {
     if (state === 'intro') this.intro(real);
     if (state === 'count') { this.cd = this.net ? (this.goAt - performance.now()) / 1000 : this.cd - real; const n = Math.ceil(this.cd / 0.9); if (n !== this.cdN && n > 0 && n < 4) { this.cdN = n; ui.countdown(n); audio.beep(false); } this.rev(dt); if (this.cd <= 0) this.start(); }
     if (['race', 'finish', 'results'].includes(this.state)) this.physics(dt); else for (const c of cars) c.evs.length = 0; if (this.awk && !this.awk.hit && this.awk.t >= HOLD) { this.awk.hit = true; P.evs.push('burst'); } if (this.awk?.leap && !this.awk.lit) { this.awk.lit = true; P.surge = 1; P.evs.push('leap'); }
-    if (state === 'race' && P.done) { this.state = 'finish'; this.postT = 0; if (this.net) { this.home = this.net.filter((c) => c.done).length; this.duel.finish(P.done); } else this.fresh = this.runs.add(this.diff, P.done, P.id, this.order.indexOf(P) + 1); /* on the line, so a closed tab costs nothing */ D.finish(); }
+    if (state === 'race' && P.done && P.lap >= 3) { this.state = 'finish'; this.postT = 0; if (this.net) { this.home = this.net.filter((c) => c.done).length; this.duel.finish(P.done); } else this.fresh = this.runs.add(this.diff, P.done, P.id, this.order.indexOf(P) + 1); /* on the line, so a closed tab costs nothing */ D.finish(); }
     for (const c of cars) if (!c.out) c.pose(dt); if (state !== 'menu') this.react(P, dt); for (const c of cars) if (c !== P && !c.out && c.evs.includes('wake')) { c.surge = 1; ui.pop(`${c.name} 覺醒了`); }
     D.update(dt, real); D.finale(real);
     rig.update(P, dt, { back: this.back && this.state === 'race', real, rumble: D.quake * 0.42 }); this.look(dt, real);
