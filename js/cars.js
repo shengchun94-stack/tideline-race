@@ -214,10 +214,11 @@ export class CarBody {
   }
 }
 
-// All wheels of all cars share two instanced draws.
+// All wheels of all cars share two instanced draws; those of cars far ahead or behind two simpler ones.
 export class Wheels {
   constructor(scene, cars) {
-    const t = new Builder(), r = new Builder(); const R = 1, W2 = 0.42;
+    const t = new Builder(), r = new Builder(), T = new Builder(), F = new Builder(); const W2 = 0.42;
+    T.mat('#0a0b0c', 0.85, 0, 0, 2).lathe([[0.70, -W2], [0.93, -W2], [1, -W2 * 0.7], [1, W2 * 0.7], [0.93, W2], [0.70, W2]], 16, 'z'); F.mat('#9aa2a6', 0.28, 0.9, 0, 2).lathe([[0.735, W2 * 1.02], [0.66, W2 * 0.8]], 16, 'z').mat('#a3abaf', 0.28, 0.9, 0, 3); for (let k = 0; k < 10; k++) { const a = (k / 10) * 6.2832, d = k % 2 ? 0.12 : -0.12, c = Math.cos(a), s = Math.sin(a), C = Math.cos(a + d), S = Math.sin(a + d), w = 0.05; F.quad([c * 0.1 + s * w, s * 0.1 - c * w, W2 * 0.7], [C * 0.69 + S * w, S * 0.69 - C * w, W2 * 0.9], [C * 0.69 - S * w, S * 0.69 + C * w, W2 * 0.9], [c * 0.1 - s * w, s * 0.1 + c * w, W2 * 0.7]); } F.mat('#4b5154', 0.4, 0.8, 0, 5).lathe([[0.70, W2 * 0.3], [0, W2 * 0.31]], 14, 'z').mat('#808890', 0.4, 0.7, 0, 4).lathe([[0.695, W2 * 0.82], [0.11, W2 * 0.66]], 14, 'z');
     t.mat('#0a0b0c', 0.85, 0, 0, 2).lathe([[0.70, -W2], [0.86, -W2 * 1.04], [0.965, -W2 * 0.94], [1, -W2 * 0.72], [1, 0], [1, W2 * 0.72], [0.965, W2 * 0.94], [0.86, W2 * 1.04], [0.70, W2]], 40, 'z');
     r.mat('#9aa2a6', 0.28, 0.9, 0, 2).lathe([[0.71, W2 * 1.0], [0.735, W2 * 1.03], [0.70, W2 * 1.0], [0.66, W2 * 0.8], [0.64, -W2 * 0.7]], 40, 'z'); r.lathe([[0, W2 * 0.72], [0.1, W2 * 0.72], [0.13, W2 * 0.6]], 16, 'z'); r.mat('#ff5a2a', 0.4, 0.3, 0, 2).lathe([[0, W2 * 0.75], [0.055, W2 * 0.75], [0.06, W2 * 0.7]], 12, 'z');
     r.mat('#a3abaf', 0.28, 0.9, 0, 3); for (let k = 0; k < 10; k++) { const a = (k / 10) * 6.2832, d = k % 2 ? 0.12 : -0.12; r.beam([Math.cos(a) * 0.1, Math.sin(a) * 0.1, W2 * 0.66], [Math.cos(a + d) * 0.69, Math.sin(a + d) * 0.69, W2 * 0.9], 0.09, 0.055); }
@@ -229,14 +230,18 @@ export class Wheels {
         if (kd == 3 && di < vGh.y) discard; if (kd == 4) { if (di >= vGh.y) discard; float r = length(vO.xy), a = atan(vO.y, vO.x) + vGh.w, da = abs(fract((a - .876) / 6.2832 + .5) - .5) * 6.2832; cv = clamp(.15 / r, .16, .8); float sheen = .55 + .45 * pow(abs(cos(a - .7)), 6.); // spokes smeared into a veil over the brake
           vec3 back = mix(vec3(.012), vec3(.10, .105, .11), smoothstep(.57, .55, r)); back = mix(back, vec3(.75, .07, .015), smoothstep(.36, .30, da) * smoothstep(.31, .34, r) * smoothstep(.62, .59, r)); diffuseColor.rgb = mix(back, vec3(.17, .185, .195) * sheen, cv * .85) * (.8 + .2 * smoothstep(.02, .0, abs(abs(r - .60) - .03))); }`,
       surf: 'roughnessFactor = vMt.x; metalnessFactor = kd == 4 ? .35 : vMt.y;', emis: 'if (kd == 5 || kd == 4) { float r = length(vO.xy); totalEmissiveRadiance += vec3(1., .20, .025) * vGh.z * vGh.z * 7. * smoothstep(.57, .50, r) * smoothstep(.16, .34, r) * (kd == 4 ? 1. - cv * .7 : 1.); }' });
-    const n = cars * 4; this.t = new THREE.InstancedMesh(t.build(), mk(), n); this.r = new THREE.InstancedMesh(r.build(), mk(), n); for (const m of [this.t, this.r]) { m.frustumCulled = false; m.castShadow = m === this.t; scene.add(m); }
-    this.gh = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4).setUsage(THREE.DynamicDrawUsage); this.t.geometry.setAttribute('aGh', this.gh); this.r.geometry.setAttribute('aGh', this.gh); this.r.instanceMatrix = this.t.instanceMatrix; this.o = new THREE.Object3D(); this.m = new THREE.Matrix4();
+    const n = cars * 4, mt = mk(), make = (b, mat) => { const m = new THREE.InstancedMesh(b.build(), mat, n); m.frustumCulled = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(m); return m; }; this.t = make(t, mt); this.r = make(r, mt); this.ft = make(T, mt); this.fr = make(F, mt); this.sh = new THREE.InstancedMesh(T.build(), shadeMat, n); this.sh.frustumCulled = false; this.sh.castShadow = true; this.sh.layers.set(SHADE); scene.add(this.sh); this.all = new Float32Array(n * 16); this.way = new Float32Array(cars);
+    this.G = new Float32Array(n * 4); const gh = () => new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4).setUsage(THREE.DynamicDrawUsage); this.gh = gh(); this.gf = gh(); for (const [m, a] of [[this.t, this.gh], [this.r, this.gh], [this.ft, this.gf], [this.fr, this.gf]]) m.geometry.setAttribute('aGh', a); this.r.instanceMatrix = this.t.instanceMatrix; this.fr.instanceMatrix = this.ft.instanceMatrix; this.sh.instanceMatrix = new THREE.InstancedBufferAttribute(this.all, 16).setUsage(THREE.DynamicDrawUsage); this.o = new THREE.Object3D(); this.m = new THREE.Matrix4();
   }
   // i: car index, mat: car matrix, spin angle, steer angle, comp[4] suspension travel, v: speed, hot: brake temperature 0..1
   set(i, S, mat, spin, steer, comp, v = 0, hot = 0) {
-    const o = this.o, G = this.gh.array, bl = clamp((Math.abs(v) - 7) / 15); for (let k = 0; k < 4; k++) { const fr = k < 2, sd = k & 1 ? 1 : -1, ax = fr ? 0 : 1, w = S.wS.reduce((p, q) => (Math.abs(q[0] - S.ax[ax]) < Math.abs(p[0] - S.ax[ax]) ? q : p))[1], r = S.wr[ax], tw = S.tw[ax], a = sd > 0 ? -spin : spin;
-      o.position.set(S.ax[ax], r + Math.min(comp[k], S.room ? S.room[ax] : 1), sd * (w - tw * 0.5 - 0.005)); o.rotation.set(0, (fr ? -steer : 0) + (sd > 0 ? 0 : Math.PI), a, 'YXZ'); o.scale.set(r, r, tw / 0.88); o.updateMatrix(); this.t.setMatrixAt(i * 4 + k, this.m.multiplyMatrices(mat, o.matrix)); const g = (i * 4 + k) * 4; G[g + 1] = bl; G[g + 2] = hot * (fr ? 1 : 0.55); G[g + 3] = a % 6.283185; }
+    const o = this.o, G = this.G, bl = clamp((Math.abs(v) - 7) / 15); for (let k = 0; k < 4; k++) { const fr = k < 2, sd = k & 1 ? 1 : -1, ax = fr ? 0 : 1, w = S.wS.reduce((p, q) => (Math.abs(q[0] - S.ax[ax]) < Math.abs(p[0] - S.ax[ax]) ? q : p))[1], r = S.wr[ax], tw = S.tw[ax], a = sd > 0 ? -spin : spin;
+      o.position.set(S.ax[ax], r + Math.min(comp[k], S.room ? S.room[ax] : 1), sd * (w - tw * 0.5 - 0.005)); o.rotation.set(0, (fr ? -steer : 0) + (sd > 0 ? 0 : Math.PI), a, 'YXZ'); o.scale.set(r, r, tw / 0.88); o.updateMatrix(); this.m.multiplyMatrices(mat, o.matrix).toArray(this.all, (i * 4 + k) * 16); const g = (i * 4 + k) * 4; G[g + 1] = bl; G[g + 2] = hot * (fr ? 1 : 0.55); G[g + 3] = a % 6.283185; }
   }
-  ghost(i, v) { for (let k = 0; k < 4; k++) this.gh.array[(i * 4 + k) * 4] = v; }
-  flush() { this.t.instanceMatrix.needsUpdate = true; this.gh.needsUpdate = true; }
+  ghost(i, v) { for (let k = 0; k < 4; k++) this.G[(i * 4 + k) * 4] = v; }
+  // way: how far each car is from the eye. The near ones go into the full set, the others into the plain one.
+  flush(eye, L) {
+    const A = [0, 0], M = [this.t.instanceMatrix.array, this.ft.instanceMatrix.array], H = [this.gh.array, this.gf.array]; L.forEach((c, i) => { if (c.out) return; const d = Math.hypot(c.x - eye.x, c.y - eye.y, c.z - eye.z), f = (this.way[i] = d > (this.way[i] ? 24 : 27) ? 1 : 0), a = i * 64, g = i * 16; M[f].set(this.all.subarray(a, a + 64), A[f] * 64); H[f].set(this.G.subarray(g, g + 16), A[f] * 16); A[f]++; });
+    this.t.count = this.r.count = A[0] * 4; this.ft.count = this.fr.count = A[1] * 4; this.ft.visible = this.fr.visible = A[1] > 0; this.t.visible = this.r.visible = A[0] > 0; for (const a of [this.t.instanceMatrix, this.ft.instanceMatrix, this.sh.instanceMatrix, this.gh, this.gf]) a.needsUpdate = true;
+  }
 }

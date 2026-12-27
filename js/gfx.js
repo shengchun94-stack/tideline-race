@@ -16,13 +16,13 @@ export const U = {
   uBeamDir: V(new THREE.Vector3(1, 0, 0)), uBeamPos: V(new THREE.Vector3()), uBeam: V(1),
   uFront: V(new THREE.Vector4(0, 0, 0, 0)), // tsunami front: point xz, normal xz
   uCut0: V(new THREE.Matrix4()), uCut1: V(new THREE.Matrix4()), uCutSize: V(new THREE.Vector3(1, 1, 1)),
-  uTun: V(new THREE.Vector2(-1, -1)),
+  uTun: V(new THREE.Vector2(-1, -1)), uZoom: V(1), uMist: V(new THREE.Vector3(-1e4, 0, 0)), uCloudTop: V(new THREE.Color(0, 0, 0)), uMoon: V(0), // uZoom: below 1 through a long lens; uMist: height of the sea of cloud, how much of it there is; uMoon: 1 for a clear night with stars
   uCP: V(Array.from({ length: 6 }, () => new THREE.Vector4(0, -1e5, 1, 0))), uCL: V(Array.from({ length: 6 }, () => new THREE.Vector4())), uCT: V(Array.from({ length: 6 }, () => new THREE.Vector3())), // every car: place and heading, then head light, tail light, -, height, and the colour its flames and slides throw on the road
 };
 
 export const COMMON = /* glsl */ `
-uniform float uTime, uFrame, uFogDen, uHaze, uFogGain, uSea, uFlash, uWet, uRain, uPower, uLedRun, uAlarm, uBeam, uCover, uSSR;
-uniform vec3 uSunDir, uSunCol, uZen, uHor, uHorSun, uCloudDark, uCloudLit, uFlashDir, uLed, uBeamDir, uBeamPos;
+uniform float uTime, uFrame, uFogDen, uHaze, uFogGain, uSea, uFlash, uWet, uRain, uPower, uLedRun, uAlarm, uBeam, uCover, uSSR, uMoon;
+uniform vec3 uSunDir, uSunCol, uZen, uHor, uHorSun, uCloudDark, uCloudLit, uFlashDir, uLed, uBeamDir, uBeamPos, uMist, uCloudTop;
 uniform sampler2D uNoise, uNorm;
 float sq(float x){ return x * x; }
 float inv(float x){ return clamp(1. - x, 0., 1.); }
@@ -39,7 +39,7 @@ vec3 skyGrad(vec3 d){
   return c;
 }
 vec3 fogColor(vec3 d){ return skyGrad(vec3(d.x, .035 + max(d.y, 0.) * .6, d.z)) * uFogGain + uFlash * vec3(.10, .13, .17); }
-vec3 atmos(vec3 col, vec3 wp){
+vec3 air(vec3 col, vec3 wp){
   vec3 v = wp - cameraPosition; float d = length(v); vec3 dir = v / max(d, 1e-3);
   const float H = .0135;
   float b = dir.y * H, a = uFogDen * exp(-max(cameraPosition.y - uSea, 0.) * H);
@@ -47,6 +47,10 @@ vec3 atmos(vec3 col, vec3 wp){
   float f = 1. - exp(-od);
   col = mix(col, fogColor(dir), f);
   return col;
+}
+vec3 atmos(vec3 col, vec3 wp){ // near a sea of cloud everything far enough away turns to mist
+  if (uMist.y > 0.) { float h = wp.y - uMist.x; if (h < 46.) { h += 26. * (texture2D(uNoise, wp.xz * .0021 + vec2(uTime * .0016, 0.)).r - .5) + 12. * (texture2D(uNoise, wp.xz * .0083 - vec2(uTime * .0031, 0.)).g - .5); col = mix(col, uCloudTop * (.62 + .2 * clamp(h * .04, 0., 1.)), sq(smoothstep(25., -2., h)) * smoothstep(50., 240., distance(wp, cameraPosition)) * uMist.y); } }
+  return air(col, wp);
 }
 `;
 

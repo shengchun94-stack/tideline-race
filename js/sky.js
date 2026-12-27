@@ -42,13 +42,17 @@ vec2 cuv(vec2 P){ float r = dot(P, P), y = (sqrt(1. + .9831 * r) - .13 * r) / (1
 vec3 skyFull(vec3 d){
   vec3 base = skyGrad(d);
   float s = max(dot(d, uSunDir), 0.);
-  float disc = smoothstep(.99955, .9998, s);
+  float disc = smoothstep(.99955, .9998, s) * (1. - uMoon);
   if (d.y < -.004) return mix(fogColor(d), vec3(.01, .022, .028) + uHor * .12, smoothstep(.10, .45, -d.y));
   vec2 p = d.xz / (d.y + .13), n = textureLod(uNoise, p * .62 + uCO.xy * .62, 1.).ra - .5; p += n * vec2(.030, .022) * (.6 + .35 * length(p)); // fine wisps along the edges
   vec2 ua = cuv(p + uCO.xy), ub = cuv(p + uCO.zw), hx = .75 / vec2(textureSize(tCB, 0)), hy = vec2(-hx.x, hx.y); // two taps each smooth out the sampling grain
   vec4 cl = mix(textureLod(tCA, ua + hx, 0.) + textureLod(tCA, ua - hx, 0.), textureLod(tCB, ub + hy, 0.) + textureLod(tCB, ub - hy, 0.), uCK) * .5;
   float fl = uFlash * (exp(-(1. - dot(d, uFlashDir)) * 5.) * 2.6 + .16);
   vec3 col = (base + vec3(.4, .5, .65) * fl * .25 + vec3(1., .82, .6) * uSunCol * disc * 9.) * (1. - cl.a) + cl.rgb;
+  if (uMoon > 0.) { // stars, and a full moon with its seas
+    vec2 g = vec2(atan(d.z, d.x) * 64., d.y * 78.), id = floor(g); float h = hash21(id), tw = .75 + .25 * sin(uTime * 2.3 + h * 50.); col += vec3(.75, .86, 1.) * (1. - cl.a) * uMoon * step(.86, h) * (h - .84) * 5.5 * tw * smoothstep(.085, .02, length(fract(g) - .5 - (vec2(hash21(id + 3.), hash21(id + 7.)) - .5) * .7)) * smoothstep(.02, .22, d.y);
+    if (s > .996) { vec3 r = normalize(cross(vec3(0., 1., 0.), uSunDir)), u = cross(uSunDir, r); vec2 q = vec2(dot(d, r), dot(d, u)) / .044; float l = length(q), m = texture2D(uNoise, q * .16 + .21).r * .6 + texture2D(uNoise, q * .43 + .7).g * .4; col += uMoon * (1. - cl.a * .92) * vec3(1., .97, .88) * (smoothstep(1., .955, l) * (1.05 + 1.5 * smoothstep(.38, .60, m)) * (.62 + .38 * sqrt(max(1. - l * l, 0.))) + .10 * exp(-max(l - 1., 0.) * 2.6)); }
+  }
   col += vec3(.62, .78, 1.) * fl * cl.a * (.22 + 1.1 * smoothstep(.30, .74, textureLod(uNoise, p * .13 + uCO.xy * .13, 0.).r) + dot(cl.rgb, vec3(.8))); // lightning inside the cloud
   // rain curtains hanging under the far cloud deck
   float cur = texture2D(uNoise, vec2(atan(d.z, d.x) * 1.4, d.y * .22 + uTime * .004)).r;

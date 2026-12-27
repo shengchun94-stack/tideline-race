@@ -5,8 +5,8 @@ import { U } from './gfx.js';
 
 const near = [], deep = [], sets = [], bare = [], DEPTH = 6; // DEPTH: how far below the mean level something must lie to be hidden by any wave
 
-// Mark a repeated set as never moving. most: triangles per neighbourhood; reflect: beyond this distance car paint need not mirror it;
-// far, lod: a simpler shape and where it takes over; cut: where the things are smaller than a pixel; deep: may lie under the sea.
+// Mark a repeated set as never moving. most: triangles per neighbourhood; reflect: beyond this distance car paint need not mirror it (-1e9: never);
+// far, lod: a simpler shape and where it takes over; steps: several of them, [from how far on, shape, material]; under: how tall the things are, if cloud may hide them; cut: where the things are smaller than a pixel; deep: may lie under the sea.
 export const still = (m, o = {}) => { m.userData.still = { most: 9000, reflect: 110, far: null, lod: 1e9, cut: 1e9, ...o }; return m; };
 
 function group(mesh, most) {
@@ -31,10 +31,14 @@ function neighbourhoods(mesh) {
     m.receiveShadow = mesh.receiveShadow; m.castShadow = mesh.castShadow; m.renderOrder = mesh.renderOrder; m.layers.mask = mesh.layers.mask; m.matrixAutoUpdate = false;
     m.computeBoundingSphere(); m.boundingSphere.radius += 1.5; /* room to sway */ mesh.parent.add(m);
     if (S.reflect) near.push([m, S.reflect]);
-    const top = S.deep ? Math.max(...ids.map((i) => M[i * 16 + 13] + src.boundingSphere.radius * Math.hypot(M[i * 16 + 4], M[i * 16 + 5], M[i * 16 + 6]))) : 1e9; if (S.far || S.cut < 1e9 || S.deep) sets.push({ m, top, g, far: S.far, lod: S.lod, cut: S.cut });
+    const top = S.deep ? Math.max(...ids.map((i) => M[i * 16 + 13] + src.boundingSphere.radius * Math.hypot(M[i * 16 + 4], M[i * 16 + 5], M[i * 16 + 6]))) : 1e9; const crest = S.under ? Math.max(...ids.map((i) => M[i * 16 + 13] + S.under * Math.hypot(M[i * 16 + 4], M[i * 16 + 5], M[i * 16 + 6]))) : 1e9; if (S.far || S.steps || S.cut < 1e9 || S.deep || S.under) sets.push({ m, top, crest, g, far: S.far, lod: S.lod, cut: S.cut, steps: S.steps && [[0, g, mesh.material], ...S.steps.map(([d, q, mat]) => [d, q, mat || mesh.material])] });
   }
   mesh.removeFromParent(); mesh.dispose();
 }
+
+// A fixed mesh and its simpler shapes for the distance. list: [from how far on, shape, material]; under: hidden from above while a sea of cloud lies at this height.
+export function levels(m, list, under = 0) { const g = m.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); if (!g.boundingBox) g.computeBoundingBox(); sets.push({ m, s: g.boundingSphere, top: 1e9, cut: 1e9, steps: [[0, g, m.material], ...list.map(([d, q, mat]) => { q.boundingSphere = g.boundingSphere; return [d, q, mat || m.material]; })], crest: under ? g.boundingBox.max.y : 1e9 }); return m; }
+export const lid = { y: -1e9 }; // whatever ends below this height lies under the cloud, and the eye is above it
 
 // After the world is built: split what was marked, and note every fixed mesh that lies under the sea.
 export function settle(scene) {
@@ -46,12 +50,12 @@ export function settle(scene) {
 // Behind the front of the great wave the sea surface is cut away, so nothing is hidden by water then.
 export function sift(eye, zoom, front) {
   const y = front ? -1e9 : U.uSea.value - DEPTH; for (const q of deep) q[0].visible = q[1] > y;
-  for (const q of sets) { const s = q.m.boundingSphere, d = (Math.hypot(s.center.x - eye.x, s.center.y - eye.y, s.center.z - eye.z) - s.radius) * zoom; q.m.visible = q.top > y && d < q.cut; if (q.far) q.m.geometry = d > q.lod ? q.far : q.g; }
+  U.uZoom.value = zoom; for (const q of sets) { const s = q.s || q.m.boundingSphere, d = (Math.hypot(s.center.x - eye.x, s.center.y - eye.y, s.center.z - eye.z) - s.radius) * zoom; q.m.visible = q.top > y && d < q.cut && (q.crest === undefined || q.crest > lid.y); if (q.far) q.m.geometry = d > q.lod ? q.far : q.g; else if (q.steps) { let k = q.steps.length - 1; while (k && d < q.steps[k][0]) k--; q.m.geometry = q.steps[k][1]; q.m.material = q.steps[k][2]; } }
 }
-// While loading: the first two pictures show everything, in view or not, once in each shape. Nothing has to be sent to the graphics card in mid-race.
+// While loading: the first three pictures show everything, in view or not, once in each shape. Nothing has to be sent to the graphics card in mid-race.
 export function reveal(scene, i) {
-  if (!i) scene.traverse((o) => { if (o.isMesh && o.frustumCulled) { o.frustumCulled = false; bare.push(o); } }); if (i === 2) { for (const o of bare) o.frustumCulled = true; bare.length = 0; }
-  if (i < 2) for (const q of sets) { q.m.visible = true; if (q.far) q.m.geometry = i ? q.g : q.far; }
+  if (!i) scene.traverse((o) => { if (o.isMesh && o.frustumCulled) { o.frustumCulled = false; bare.push(o); } }); if (i === 3) { for (const o of bare) o.frustumCulled = true; bare.length = 0; }
+  if (i < 3) for (const q of sets) { q.m.visible = true; if (q.far) q.m.geometry = i ? q.g : q.far; else if (q.steps) { const k = q.steps[Math.min(i, q.steps.length - 1)]; q.m.geometry = k[1]; q.m.material = k[2]; } }
 }
 export function mirrorNear(x, z) { for (const [m, d] of near) { const s = m.boundingSphere; m.layers.mask = Math.hypot(s.center.x - x, s.center.z - z) - s.radius < d ? 3 : 1; } }
 

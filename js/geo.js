@@ -26,6 +26,7 @@ export class Builder {
     this.quad(P[3], P[2], P[6], P[7]); this.quad(P[1], P[0], P[4], P[5]);
     this.quad(P[2], P[1], P[5], P[6]); this.quad(P[0], P[3], P[7], P[4]); return this;
   }
+  bar(y0, y1, d, x = 2.03) { const z = d / 2; return this.quad([-x, y0, z], [x, y0, z], [x, y1, z], [-x, y1, z]).quad([x, y0, -z], [-x, y0, -z], [-x, y1, -z], [x, y1, -z]).quad([-x, y1, z], [x, y1, z], [x, y1, -z], [-x, y1, -z]); } // a piece of a long wall: only the faces anyone can see, for its ends stand against the next one
   beam(a, b, w, h = w) { // box between two points
     const d = new THREE.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]), L = d.length(); d.normalize();
     const up = Math.abs(d.y) > 0.96 ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 1, 0), r = new THREE.Vector3().crossVectors(d, up).normalize(); up.crossVectors(r, d);
