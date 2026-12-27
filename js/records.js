@@ -25,7 +25,8 @@ export class Records {
   }
 
   top(map) { return [...this.all.values()].filter((r) => r.map === map && now(r)).sort((a, b) => a.ms - b.ms || (a.at < b.at ? -1 : 1)).slice(0, KEEP); }
-  past(map) { return [...this.all.values()].filter((r) => r.map === map && !now(r)).length; } // runs on earlier numbers
+  old(map) { return [...this.all.values()].filter((r) => r.map === map && !now(r)).sort((a, b) => a.ms - b.ms || (a.at < b.at ? -1 : 1)); } // runs on earlier numbers or on an earlier road
+  past(map) { return this.old(map).length; }
   best() { return Object.keys(MAPS).flatMap((m) => this.top(m)); }
   kept() { return [...this.best(), ...[...this.all.values()].filter((r) => !now(r))]; } // the lists, and the runs on earlier numbers that no longer show in them
 
@@ -34,8 +35,8 @@ export class Records {
     this.all.set(r.id, r); const rank = this.top(map).indexOf(r) + 1; if (!rank) this.all.delete(r.id); else { this.last = r.id; this.store(); this.push(); } return { rank, had, run: r };
   }
 
-  bring(list) { // runs carried over from another version of the game; tells how many were new
-    let n = 0; for (const v of Array.isArray(list) ? list.slice(0, 60) : []) { const r = typeof v?.id === 'string' && /^[\w-]{4,60}$/.test(v.id) && read(v.id, v); if (r && now(r) && !this.all.has(r.id)) { this.all.set(r.id, r); n++; } } if (n) { this.store(); this.push(); this.changed(); } return n;
+  bring(list) { // runs carried over from another version of the game; tells how many were new here: on the numbers in force, and on earlier ones
+    const got = { now: 0, old: 0 }; for (const v of Array.isArray(list) ? list.slice(0, 300) : []) { const r = typeof v?.id === 'string' && /^[\w-]{4,60}$/.test(v.id) && read(v.id, v); if (r && !this.all.has(r.id)) { this.all.set(r.id, r); got[now(r) ? 'now' : 'old']++; } } if (got.now || got.old) { this.store(); this.push(); this.changed(); } return got;
   }
 
   store() { this.keep(this.kept().map((r) => ({ ...r, up: !!r.up }))); }

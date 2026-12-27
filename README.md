@@ -22,10 +22,12 @@ python3 -m http.server 8000
 
 潮港環線（暴風圈）、霧鳴嶺、白鹽灘、鏽錨灣各列出所有玩家的前十名。跑完排進前十會自動登榜，第一次會請玩家輸入名字，之後由瀏覽器記住。資料放在 Google Cloud Firestore（免費方案），規則見 `firestore.rules`：只能新增，不能修改或刪除。成績由瀏覽器送出，無法完全防止作假。
 
+賽車數據或賽道改版後，之前的成績不列入排行，但都會保留：排行榜視窗的「舊紀錄」頁列出每一筆是哪一版跑的，以及那一版的數據。版本寫在 `js/versions.js`，改了賽車數據或賽道就要加一行。
+
 只有公開網址會連到這個排行榜。用其他網址開啟（例如在自己電腦上測試）不會讀取也不會寫入，除非先設定 `globalThis.TIDE_BOARD` 指到自己的資料庫。
 
 ## 檔案
 
 - `index.html`、`style.css`：畫面與介面
-- `js/`：遊戲程式（`vehicle.js` 車輛與駕駛、`track.js` 賽道、`director.js` 演出、`duel.js` 連線對決、`direct.js` 瀏覽器之間直接互連）
+- `js/`：遊戲程式（`vehicle.js` 車輛與駕駛、`track.js` 賽道、`director.js` 演出、`duel.js` 連線對決、`board.js` 排行榜與舊紀錄、`versions.js` 版本歷史、`direct.js` 瀏覽器之間直接互連）
 - `lib/`：three.js（MIT 授權，見 `lib/three-LICENSE.txt`）、PeerJS（MIT 授權，見 `lib/peerjs-LICENSE.txt`）
