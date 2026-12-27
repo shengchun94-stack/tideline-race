@@ -242,4 +242,5 @@ const DOCK = [
   go(60), { kind: 'shift', dir: -1, len: 50 }, go(150), { kind: 'bridge' }, go(168), { kind: 'press', ph: 0 }, go(36), { kind: 'press', ph: 0.86 }, go(56), L_(66, 100, 0), go(60), R_(66, 70, 0), go(56), { kind: 'post', ph: 0.7 }, go(54), L_(168, 19, 0), go(80), { kind: 'anchor', ph: 0.1 }, go(54), { kind: 'magnet', side: -1, ph: 0.6 }, go(56), R_(98, 62, 0), go(80), { kind: 'belt', len: 90, lanes: [1, 1] }, go(132), { kind: 'shot', ph: 0, len: 70 }, go(168), 'end', go(340),
 ];
 export const pathD = course(DOCK, 'D', { x: 6000, z: 12000, y: 12, hw: 8.4, more: 1.2, g: 0, room: 2.4, level: true }); // a quay is flat: a tilted bend would dip under it
+pathD.gentle = true; // rails only nudge there: the machines are what the map is about
 export const RUNS = { pass: pathP, drill: pathT, dock: pathD }; // the maps driven once from top to bottom, by the name of their choice in the menu

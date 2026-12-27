@@ -7,7 +7,7 @@ import { spec, CarBody } from './cars.js';
 import { tidy } from './board.js';
 import { clamp, damp, lerp, wrapAngle, WEB } from './util.js';
 
-const $ = (id) => document.getElementById(id), VER = 2, SEATS = 6, LEAD = 5600, FIELDS = 16, A = Math.abs;
+const $ = (id) => document.getElementById(id), VER = 3, SEATS = 6, LEAD = 5600, FIELDS = 16, A = Math.abs;
 export const COURSES = { normal: '潮港環線', pass: '霧鳴嶺', drill: '白鹽灘', dock: '鏽錨灣' };
 const SUITS = [['#b3202a', '#f3e9d8', '#ff7d70'], ['#e0a012', '#14222a', '#ffd36b'], ['#1f7a4d', '#f1f5ef', '#5fd09a'], ['#dfe3e0', '#c2321f', '#e9efec'], ['#6a3fb0', '#f0d9ff', '#c39bff'], ['#e2601c', '#101a1e', '#ffa45c']]; // by seat: paint, trim, colour on the map
 const now = () => performance.now(), num = (v) => typeof v === 'number' && Number.isFinite(v), r2 = (v) => Math.round(v * 100) / 100, r3 = (v) => Math.round(v * 1000) / 1000;
@@ -78,7 +78,7 @@ export class Duel {
     if (this.host) Object.assign(m, { map: this.map, vs: this.roster, win: this.wins, go: this.go, echo: this.roster.map((id) => { const F = this.foes.get(id); return F?.t ? [F.t, Math.round(c - F.last)] : null; }) }); this.sent = c; this.room.presence(m).catch(() => {});
   }
   pack(c, idle) {
-    const p = c.path, q = c.q, o = (this._o ||= {}), y = p.at(c.s, c.d, o).y, dl = wrapAngle(c.psi - Math.atan2(q.tz ?? 0, q.tx ?? 1)), f = (c.dr > 0 ? 1 : 0) | (c.dr < 0 ? 2 : 0) | (c.hook ? 4 : 0) | (c.air ? 8 : 0) | (c.input.brake > 0.1 ? 16 : 0) | (c.input.gas > 0.1 ? 32 : 0) | (c.rush > 0 ? 64 : 0) | (c.burnout > 0 ? 128 : 0);
+    const p = c.path, q = c.q, o = (this._o ||= {}), y = p.at(c.s, c.d, o).y, dl = wrapAngle(c.psi - Math.atan2(q.tz ?? 0, q.tx ?? 1)), f = (c.dr > 0 ? 1 : 0) | (c.dr < 0 ? 2 : 0) | (c.hook ? 4 : 0) | (c.air ? 8 : 0) | (c.input.brake > 0.1 ? 16 : 0) | (c.input.gas > 0.1 ? 32 : 0) | (c.rush > 0 ? 64 : 0) | (c.burnout > 0 ? 128 : 0) | (c.flat > 0 ? 256 : 0);
     return [this.n, p === pathB ? 1 : 0, c.lap, r2(c.s), r2(c.d), r2(clamp(c.y - y, -60, 60)), idle ? 0 : r2(c.v), c.air ? r2(c.vy - (o.ty || 0) * c.v) : 0, r3(dl), r3(c.beta), r3(c.om), r2(c.st), f, c.tier, r2(c.boosting), r2(c.jet)];
   }
 
@@ -143,7 +143,7 @@ export class Duel {
     const o = path.at(c.s, c.d, this._p ||= {}), h = Math.max(-60, x[5] + x[7] * age - (x[12] & 8 ? 11 * age * age : 0)); c.up0 = far ? h : damp(c.up0 || 0, h, 18, dt); path.at(c.s, 0, c.q); c.x = o.x; c.z = o.z; c.y = o.y + c.up0; const ty = Math.atan2(c.q.tz, c.q.tx);
     c.rel = far || c.rel === undefined ? dl : c.rel + wrapAngle(dl - c.rel) * (1 - Math.exp(-dt * 14)); c.psi = ty + c.rel; c.beta = damp(c.beta, clamp(x[9], -1.5, 1.5), 14, dt); c.om = damp(c.om, x[10], 10, dt); c.st = damp(c.st, clamp(x[11], -1, 1), 14, dt); c.hw = hw + 0.9;
     const f = x[12] | 0, dr = f & 1 ? 1 : f & 2 ? -1 : 0, tier = clamp(Math.round(x[13]), 0, 3), b = clamp(x[14]); if (c.dr && !dr && c.tier > 0) c.evs.push('exit'); if (tier > c.tier) c.evs.push('tier'); if (!c.hook && f & 4) c.evs.push('hook'); if (c.boosting < 0.1 && b >= 0.1) c.evs.push('boost'); if (!c.rush && f & 64) { c.rushQ = 1; c.evs.push('launch'); }
-    c.dr = dr; if (dr || !tier) c.tier = tier; c.drT = dr ? c.drT + dt : 0; c.hook = f & 4 ? 1 : 0; c.rush = f & 64 ? 0.5 : 0; c.burnout = f & 128 ? 0.5 : 0; c.boosting = b; c.surge = Math.max(0, (c.surge || 0) - dt * 0.75); c.jet = Math.max(clamp(x[15]), Math.min(1, c.surge * 1.6)); c.input.brake = f & 16 ? 1 : 0; c.input.gas = f & 32 ? 1 : 0;
+    c.dr = dr; if (dr || !tier) c.tier = tier; c.drT = dr ? c.drT + dt : 0; c.hook = f & 4 ? 1 : 0; c.rush = f & 64 ? 0.5 : 0; c.burnout = f & 128 ? 0.5 : 0; c.flat = f & 256 ? 0.3 : 0; c.boosting = b; c.surge = Math.max(0, (c.surge || 0) - dt * 0.75); c.jet = Math.max(clamp(x[15]), Math.min(1, c.surge * 1.6)); c.input.brake = f & 16 ? 1 : 0; c.input.gas = f & 32 ? 1 : 0;
     const air = f & 8 ? 1 : 0; if (c.air && !air && c.airT > 0.3) { c.landed = 0.6; c.hv -= 1.6; c.evs.push('land'); } c.air = air; c.airT = air ? c.airT + dt : 0; c.landed = Math.max(0, c.landed - dt * 2.4); c.vy = o.ty * v + (air ? x[7] : 0); c.sF = damp(c.sF, air ? clamp(c.vy / Math.max(20, v), -0.4, 0.35) : c.q.ty, 16, dt); c.sR = damp(c.sR, c.q.ry, 12, dt);
     c.temper(); { const q = clamp(A(v) / (c.P.top + 8)), G = [0, 0.13, 0.25, 0.39, 0.55, 0.74, 1.15]; let n = 1; while (n < 6 && q > G[n]) n++; c.gear = n; c.rpm = damp(c.rpm, clamp(0.34 + 0.66 * ((q - G[n - 1] * 0.62) / (G[n] - G[n - 1] * 0.62)), 0.13, 1.06), 16, dt); }
   }

@@ -19,11 +19,12 @@ export class Probe {
     U.uPK.value = 0; this.n = 0; const was = this.size; this.size = n; if (!n) n = 16; if (was === n && this.rt) return; if (this.rt) this.rt.dispose(); Object.assign(this, this.make(n)); U.uProbe.value = this.rt.texture;
   }
   // near: how far away the walls beside the road are, for sliding old faces along with the car
-  update(scene, x, y, z, near) {
-    if (!this.size) return; const r = this.r, f = this.i, sm = r.shadowMap, ssr = U.uSSR.value, au = sm.autoUpdate; this.p.set(x, y, z); if (this.n && this.p.distanceTo(this.at[(f + 5) % 6]) > 40) { this.n = 0; U.uPK.value = 0; if (this.nx) this.nx.k = 0; } // jumped elsewhere: start over
-    const k = this.n < 6 ? 6 : 1, X = this.n ? this.nx : null; mirrorNear(x, z); U.uSSR.value = 0; sm.autoUpdate = false; this.cube.position.copy(this.p); this.cube.updateMatrixWorld(true);
+  // rest: let the faces be for this picture and only slide them along
+  update(scene, x, y, z, near, rest = false) {
+    if (!this.size) return; if (rest && this.n >= 6) { this.p.set(x, y, z); if (this.p.distanceTo(this.at[(this.i + 5) % 6]) <= 40) { U.uPD.value += (near - U.uPD.value) * 0.05; for (let g = 0; g < 6; g++) U.uPO.value[g].copy(this.p).sub(this.at[g]); return; } } const r = this.r, f = this.i, sm = r.shadowMap, ssr = U.uSSR.value, au = sm.autoUpdate; this.p.set(x, y, z); if (this.n && this.p.distanceTo(this.at[(f + 5) % 6]) > 40) { this.n = 0; U.uPK.value = 0; if (this.nx) this.nx.k = 0; } // jumped elsewhere: start over
+    const k = this.n < 6 ? 6 : 1, X = this.n ? this.nx : null; mirrorNear(x, z); U.uSSR.value = 0; sm.autoUpdate = scene.matrixWorldAutoUpdate = false; /* whatever moves is one picture late in the paint: nobody sees it, and the whole world need not be gone through twice */ this.cube.position.copy(this.p); this.cube.updateMatrixWorld(true);
     if (X) { const g = X.k++; X.cube.position.copy(this.p); X.cube.updateMatrixWorld(true); X.rt.texture.generateMipmaps = g === 5; r.setRenderTarget(X.rt, g); r.clear(); r.render(scene, X.cube.children[g]); X.at[g].copy(this.p); if (g === 5) { this.rt.dispose(); this.rt = X.rt; this.cube = X.cube; this.at = X.at; this.size = X.n; this.i = 0; this.nx = null; U.uProbe.value = this.rt.texture; } }
     else for (let q = 0; q < k; q++) { const g = (f + q) % 6; this.rt.texture.generateMipmaps = q === k - 1; r.setRenderTarget(this.rt, g); r.clear(); r.render(scene, this.cube.children[g]); this.at[g].copy(this.p); this.n++; }
-    if (!X) this.i = (f + k) % 6; sm.autoUpdate = au; U.uSSR.value = ssr; U.uPK.value = 1; U.uPD.value += (near - U.uPD.value) * 0.05; for (let g = 0; g < 6; g++) U.uPO.value[g].copy(this.p).sub(this.at[g]);
+    if (!X) this.i = (f + k) % 6; sm.autoUpdate = au; scene.matrixWorldAutoUpdate = true; U.uSSR.value = ssr; U.uPK.value = 1; U.uPD.value += (near - U.uPD.value) * 0.05; for (let g = 0; g < 6; g++) U.uPO.value[g].copy(this.p).sub(this.at[g]);
   }
 }

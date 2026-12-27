@@ -6,6 +6,7 @@ const HF = THREE.HalfFloatType;
 const rt = (w, h, o = {}) => new THREE.WebGLRenderTarget(Math.max(1, w | 0), Math.max(1, h | 0), { type: HF, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, ...o });
 const free = (l) => { for (const t of l) { t.depthTexture?.dispose(); t.dispose(); } };
 const D = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, { value: v }]));
+export const FILM = `vec3 aces(vec3 x){ return clamp((x * (2.51 * x + .03)) / (x * (2.43 * x + .59) + .14), 0., 1.); } vec3 film(vec3 x){ x *= .72; vec3 a = aces(x); float p = max(x.r, max(x.g, x.b)), q = aces(vec3(p)).r; vec3 b = mix(x / max(p, 1e-4), vec3(1.), pow(q, 12.) * .34) * q; return mix(a, b, .5); }`; // brightness to screen colour; keeps neon saturated instead of clipping to white
 const IGN = 'float ig(vec2 p){ return fract(52.9829189 * fract(dot(p, vec2(.06711056, .00583715)))); }\n';
 
 export class Post {
@@ -87,8 +88,7 @@ export class Post {
         m = r > .001 ? 1. - smoothstep(r * .15, r, l) : 0.; return v / max(r, 1e-3) * m; }
       float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * f * (f * (f * 6. - 15.) + 10.); return mix(mix(hash21(i), hash21(i + vec2(1., 0.)), f.x), mix(hash21(i + vec2(0., 1.)), hash21(i + 1.), f.x), f.y); }
       float film2(vec2 p){ p.x += .10 * vn(vec2(p.x * 3., p.y * 2.2 + uTime * 1.3)); return vn(vec2(p.x * 4.6, p.y * 1.5 + uTime * 2.3)) + .42 * vn(vec2(p.x * 11. + 3., p.y * 2.6 + uTime * 3.7)); } // a sheet of sea water sliding down the lens
-      vec3 aces(vec3 x){ return clamp((x * (2.51 * x + .03)) / (x * (2.43 * x + .59) + .14), 0., 1.); }
-      vec3 film(vec3 x){ x *= .72; vec3 a = aces(x); float p = max(x.r, max(x.g, x.b)), q = aces(vec3(p)).r; vec3 b = mix(x / max(p, 1e-4), vec3(1.), pow(q, 12.) * .34) * q; return mix(a, b, .5); } // keeps neon saturated instead of clipping to white
+      ${FILM}
       void main(){
         vec2 uv = vUv, off = vec2(0.), ctr = vUv - .5; float dm = 0., edge = dot(ctr, ctr);
         float sheet = 0.; vec2 sg = vec2(0.); if (water > .01){ vec2 p = vec2(uv.x * uRes.x / uRes.y, uv.y), e = vec2(.02, 0.); float h0 = film2(p); sg = vec2(film2(p + e.xy) - h0, film2(p + e.yx) - h0) / e.x; float k = min(water, 1.2); off += sg * k * .0052; sheet = clamp(k * smoothstep(.40, 1.0, h0) * 1.25, 0., 1.); }

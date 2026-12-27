@@ -1,14 +1,14 @@
 // More machines of 鏽錨灣: hammers, posts, rollers, magnets, catapults and wagons. What they do to a car is in works.js; here they are drawn, from the race clock alone.
 import * as THREE from 'three';
 import { pathD } from './track.js';
-import { WORKS, pressAt, pressSoon, postAt, magnetAt, shotAt, wagonAt, wagonSoon } from './works.js';
+import { WORKS, pressAt, pressSoon, postAt, magnetAt, shotAt, wagonPose, wagonSoon } from './works.js';
 import { Builder } from './geo.js';
 import { U, patch } from './gfx.js';
 import { ribbon } from './road.js';
 import { place, inst, glowMat } from './world.js';
 
 const P = pathD, TOP = 11.86, WARN = '#d98a1c', STEEL = '#3d474a', RUST = '#7d3c24', DARK = '#23282a', HEAD = 11.4; // HEAD: underside of a press
-const X = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0), Z = new THREE.Vector3(), M = new THREE.Matrix4(), S3 = new THREE.Vector3(1, 1, 1);
+const W0 = {}, Y1 = new THREE.Vector3(), X = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0), Z = new THREE.Vector3(), M = new THREE.Matrix4(), S3 = new THREE.Vector3(1, 1, 1);
 const all = (k) => WORKS.filter((w) => w.kind === k).map((w) => { const c = P.at(w.s, 0, {}), n = Math.hypot(c.tx, c.tz), tx = c.tx / n, tz = c.tz / n; return { w, c, tx, tz, rx: -tz, rz: tx, yaw: Math.atan2(-tz, tx), at: (s, d) => [c.x + tx * s - tz * d, c.z + tz * s + tx * d] }; });
 const put = (m, i, q, s, d, y, k = 1) => { const [x, z] = q.at(s, d); X.set(q.tx, 0, q.tz); Z.set(q.rx, 0, q.rz); m.setMatrixAt(i, M.makeBasis(X, Y, Z).scale(S3.setScalar(k)).setPosition(x, y, z)); };
 
@@ -61,9 +61,9 @@ export class Rigs {
   // t: the race clock. news: what has just happened close by, for the ears and for the dust
   set(t, eye, cars) {
     const first = this.last < 0, jump = Math.abs(t - this.last) > 0.3, near = (q) => first || Math.abs(q.c.x - eye.x) < 620 && Math.abs(q.c.z - eye.z) < 620, tell = (kind, q, s, d) => { if (!jump) { const [x, z] = q.at(s, d); this.news.push({ kind, x, y: q.c.y, z, q }); } }; this.clock.value = t;
-    for (const q of this.pr) { if (!near(q)) continue; q.w.cols.forEach((D, i) => { let h = pressAt(q.w, t, i); const low = h < 0.02, soon = pressSoon(q.w, t, i); if (h < 1.3 && cars.some((c) => !c.out && c.path === P && Math.abs(c.s - q.w.s) < q.w.hs + 1.9 && Math.abs(c.d - D) < q.w.hd + 0.7 && Math.abs(c.y - q.c.y) < 1)) h = 1.3; /* it rests on the roof of a car */ put(this.prM, q.i0 + i, q, 0, D, q.c.y + 0.03 + h); if (low && !q.low[i]) tell('slam', q, 0, D); q.low[i] = low; this.plK.array[q.i0 + i] = soon ? ((t * 6) % 1 < 0.5 ? 1 : 0.25) : h < 6 && h > 0.05 && !low ? 0.8 : 0; const cell = h < 2.4 ? 0 : soon ? 2 : 1; this.siU.array.set([cell / 3, 0, 1 / 3, 1], (q.i0 + i) * 4); }); } this.prM.instanceMatrix.needsUpdate = this.plK.needsUpdate = this.siU.needsUpdate = true;
+    for (const q of this.pr) { if (!near(q)) continue; q.w.cols.forEach((D, i) => { let h = pressAt(q.w, t, i); const low = h < 0.02, soon = pressSoon(q.w, t, i); if (h < 1.3 && cars.some((c) => !c.out && c.path === P && Math.abs(c.s - q.w.s) < q.w.hs + 1.9 && Math.abs(c.d - D) < q.w.hd + 0.7 && Math.abs(c.y - q.c.y) < 1)) h = Math.max(h, 0.4); /* it rests on what is left of a car */ put(this.prM, q.i0 + i, q, 0, D, q.c.y + 0.03 + h); if (low && !q.low[i]) tell('slam', q, 0, D); q.low[i] = low; this.plK.array[q.i0 + i] = soon ? ((t * 6) % 1 < 0.5 ? 1 : 0.25) : h < 6 && h > 0.05 && !low ? 0.8 : 0; const cell = h < 2.4 ? 0 : soon ? 2 : 1; this.siU.array.set([cell / 3, 0, 1 / 3, 1], (q.i0 + i) * 4); }); } this.prM.instanceMatrix.needsUpdate = this.plK.needsUpdate = this.siU.needsUpdate = true;
     for (const q of this.po) if (near(q)) q.w.row.forEach((D, i) => { const k = postAt(q.w, t, i); q.k[i] = k; this.riK.array[q.i0 + i] = k; put(this.poM, q.i0 + i, q, 0, D, q.c.y - 0.03 - (1 - k) * (q.w.h + 0.02)); }); this.poM.instanceMatrix.needsUpdate = this.riK.needsUpdate = true;
-    this.wa.forEach((q, i) => { if (!near(q)) return; put(this.waM, i, q, 0, wagonAt(q.w, t), q.c.y + 0.06); const on = wagonSoon(q.w, t), n = Math.floor(t * 3.2); if (on && n !== q.n) tell('bell', q, 0, 0); q.n = n; }); this.waM.instanceMatrix.needsUpdate = true;
+    this.wa.forEach((q, i) => { if (!near(q)) return; const o = wagonPose(q.w, t, W0), cs = Math.cos(o.a), sn = Math.sin(o.a), [x, z] = q.at(o.s, o.d); if (q.up && !o.on) tell('fall', q, o.s, o.d); q.up = o.a > 0 && o.on; X.set(q.tx * cs, sn, q.tz * cs); Y1.set(-q.tx * sn, cs, -q.tz * sn); Z.set(q.rx, 0, q.rz); this.waM.setMatrixAt(i, M.makeBasis(X, Y1, Z).scale(S3.setScalar(o.on || 1e-4)).setPosition(x - Y1.x * 1.6 * (o.a ? 1 : 0), q.c.y + 0.06 + o.h + (o.a ? 1.6 * (1 - cs) : 0), z - Y1.z * 1.6 * (o.a ? 1 : 0))); /* one that was hit tumbles away over the road */ const on = wagonSoon(q.w, t), n = Math.floor(t * 3.2); if (on && n !== q.n) tell('bell', q, 0, 0); q.n = n; }); this.waM.instanceMatrix.needsUpdate = true;
     this.ma.forEach((q, i) => { const k = magnetAt(q.w, t), v = k >= 1 ? 1 : k > 0 && (t * 7) % 1 < 0.5 ? 0.45 : 0; if (k >= 1 && !q.on) tell('hum', q, 0, q.w.d); q.on = k >= 1; this.maK.array[i] = v; this.maU.array[i * 2] = this.maU.array[i * 2 + 1] = v; }); this.maK.needsUpdate = this.maU.needsUpdate = true;
     for (const q of this.sh) { const on = shotAt(q.w, t); if (on && !q.on) tell('shot', q, 4, 0); q.on = on; }
     this.di.forEach(([q, , , , , f, e], i) => (this.diK.array[i] = f(t, e))); this.diK.needsUpdate = true; this.last = Math.max(0, t);

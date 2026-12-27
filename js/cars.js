@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { Builder } from './geo.js';
 import { U, patch, toViewN } from './gfx.js';
 import { curve, lerp, clamp, smooth } from './util.js';
-import { coarse } from './cull.js';
+import { coarse, GLASS } from './cull.js';
 
 // kinds: 0 paint, 1 accent paint, 2 trim, 3 glass, 4 tail light, 5 head light, 6 exhaust glow, 7 number decal, 8 void, 9 rear mesh, 10 number plate, 11 rain light
 const ARCH = 0.445;
@@ -158,7 +158,7 @@ function numberTex(n, ink, plate) { // the round door number above, the registra
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; }
 const shift = (c) => { const h = {}; c.getHSL(h); return new THREE.Color().setHSL((h.h + (h.s > 0.12 ? 0.075 : 0) + 1) % 1, Math.min(1, h.s * 1.15 + (h.s > 0.12 ? 0.1 : 0)), Math.min(0.8, h.l * 1.5 + 0.05)); }; // pearl: the paint turns towards this colour at the edges
 
-const geoCache = {}, farCache = {}, shadeCache = {}, shadeMat = new THREE.MeshBasicMaterial();
+const geoCache = {}, farCache = {}, backCache = {}, shadeCache = {}, shadeMat = new THREE.MeshBasicMaterial();
 export const SHADE = 2; // layer of the plain shapes that only cast shadows
 export class CarBody {
   wear(paint, accent, number) { const u = this.u; u.uPaint.value.set(paint); u.uPaint2.value.copy(shift(u.uPaint.value)); u.uAcc.value.set(accent); if (this.no !== number) { this.no = number; u.uNum.value.dispose(); u.uNum.value = numberTex(number, '#0c0f11', '#f3f4ef'); } } // another driver's colours
@@ -210,7 +210,7 @@ export class CarBody {
           clearcoatNormal = normalize(clearcoatNormal + (viewMatrix * vec4(wb, 0.)).xyz); }`); },
     });
     this.group = new THREE.Group(); this.mesh = new THREE.Mesh(g, m); this.group.add(this.mesh);
-    this.far = new THREE.Mesh(farCache[id] ||= coarse(g, 0.055), m); this.far.visible = false; const sh = new THREE.Mesh(shadeCache[id] ||= coarse(g, 0.08, false), shadeMat); sh.castShadow = true; sh.layers.set(SHADE); this.group.add(this.far, sh); this.ex = g.userData.ex; this.tail = g.userData.tail;
+    this.far = new THREE.Mesh(farCache[id] ||= coarse(g, 0.055), m); this.far.visible = false; const small = new THREE.Mesh(backCache[id] ||= coarse(g, 0.09), m); small.layers.set(GLASS); /* for the mirror */ this.group.add(small); const sh = new THREE.Mesh(shadeCache[id] ||= coarse(g, 0.08, false), shadeMat); sh.castShadow = true; sh.layers.set(SHADE); this.group.add(this.far, sh); this.ex = g.userData.ex; this.tail = g.userData.tail;
   }
 }
 
@@ -225,13 +225,14 @@ export class Wheels {
     r.mat('#4b5154', 0.4, 0.8, 0, 5).lathe([[0.56, W2 * 0.3], [0, W2 * 0.31]], 28, 'z'); r.mat('#ff4a1c', 0.5, 0.1, 0.0, 3).at(0.30, 0.36, W2 * 0.36, 0, 0, 0.88).box(0, 0, 0, 0.34, 0.3, 0.16).xf(null); r.mat('#050606', 0.9, 0, 0, 2).lathe([[0.64, -W2 * 0.1], [0, -W2 * 0.12]], 24, 'z');
     r.mat('#808890', 0.4, 0.7, 0, 4).lathe([[0.695, W2 * 0.82], [0.4, W2 * 0.74], [0.11, W2 * 0.66]], 40, 'z');
     const DI = 'fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715))))';
-    const mk = () => patch(new THREE.MeshStandardMaterial({ vertexColors: true }), { key: 'wheel', mask: '(vGh.x > .01 ? .25 : 0.)', vPars: 'attribute vec4 aMat, aGh; varying vec4 vMt, vGh; varying vec3 vO;', vMain: 'vMt = aMat; vGh = aGh; vO = position;', fPars: 'varying vec4 vMt, vGh; varying vec3 vO; float cv;',
+    this.solid = { value: 0 }; /* 1: nothing is see-through, for the mirror */ const mk = () => patch(new THREE.MeshStandardMaterial({ vertexColors: true }), { key: 'wheel', uniforms: { uSolid: this.solid }, mask: '(vGh.x > .01 ? .25 : 0.)', vPars: 'attribute vec4 aMat, aGh; uniform float uSolid; varying vec4 vMt, vGh; varying vec3 vO;', vMain: 'vMt = aMat; vGh = aGh; vGh.x *= 1. - uSolid; vO = position;', fPars: 'varying vec4 vMt, vGh; varying vec3 vO; float cv;',
       color: `float di = ${DI}; int kd = int(vMt.w + .5); if (vGh.x > .01 && di < vGh.x) discard; cv = 1.;
         if (kd == 3 && di < vGh.y) discard; if (kd == 4) { if (di >= vGh.y) discard; float r = length(vO.xy), a = atan(vO.y, vO.x) + vGh.w, da = abs(fract((a - .876) / 6.2832 + .5) - .5) * 6.2832; cv = clamp(.15 / r, .16, .8); float sheen = .55 + .45 * pow(abs(cos(a - .7)), 6.); // spokes smeared into a veil over the brake
           vec3 back = mix(vec3(.012), vec3(.10, .105, .11), smoothstep(.57, .55, r)); back = mix(back, vec3(.75, .07, .015), smoothstep(.36, .30, da) * smoothstep(.31, .34, r) * smoothstep(.62, .59, r)); diffuseColor.rgb = mix(back, vec3(.17, .185, .195) * sheen, cv * .85) * (.8 + .2 * smoothstep(.02, .0, abs(abs(r - .60) - .03))); }`,
       surf: 'roughnessFactor = vMt.x; metalnessFactor = kd == 4 ? .35 : vMt.y;', emis: 'if (kd == 5 || kd == 4) { float r = length(vO.xy); totalEmissiveRadiance += vec3(1., .20, .025) * vGh.z * vGh.z * 7. * smoothstep(.57, .50, r) * smoothstep(.16, .34, r) * (kd == 4 ? 1. - cv * .7 : 1.); }' });
     const n = cars * 4, mt = mk(), make = (b, mat) => { const m = new THREE.InstancedMesh(b.build(), mat, n); m.frustumCulled = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(m); return m; }; this.t = make(t, mt); this.r = make(r, mt); this.ft = make(T, mt); this.fr = make(F, mt); this.sh = new THREE.InstancedMesh(T.build(), shadeMat, n); this.sh.frustumCulled = false; this.sh.castShadow = true; this.sh.layers.set(SHADE); scene.add(this.sh); this.all = new Float32Array(n * 16); this.way = new Float32Array(cars);
     this.G = new Float32Array(n * 4); const gh = () => new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4).setUsage(THREE.DynamicDrawUsage); this.gh = gh(); this.gf = gh(); for (const [m, a] of [[this.t, this.gh], [this.r, this.gh], [this.ft, this.gf], [this.fr, this.gf]]) m.geometry.setAttribute('aGh', a); this.r.instanceMatrix = this.t.instanceMatrix; this.fr.instanceMatrix = this.ft.instanceMatrix; this.sh.instanceMatrix = new THREE.InstancedBufferAttribute(this.all, 16).setUsage(THREE.DynamicDrawUsage); this.o = new THREE.Object3D(); this.m = new THREE.Matrix4();
+    this.ga = new THREE.InstancedBufferAttribute(this.G, 4).setUsage(THREE.DynamicDrawUsage); for (const b of [T, F]) { const m = make(b, mt); m.geometry.setAttribute('aGh', this.ga); m.instanceMatrix = this.sh.instanceMatrix; m.layers.set(GLASS); } // the mirror shows the plain wheels of every car
   }
   // i: car index, mat: car matrix, spin angle, steer angle, comp[4] suspension travel, v: speed, hot: brake temperature 0..1
   set(i, S, mat, spin, steer, comp, v = 0, hot = 0) {
@@ -242,6 +243,6 @@ export class Wheels {
   // way: how far each car is from the eye. The near ones go into the full set, the others into the plain one.
   flush(eye, L) {
     const A = [0, 0], M = [this.t.instanceMatrix.array, this.ft.instanceMatrix.array], H = [this.gh.array, this.gf.array]; L.forEach((c, i) => { if (c.out) return; const d = Math.hypot(c.x - eye.x, c.y - eye.y, c.z - eye.z), f = (this.way[i] = d > (this.way[i] ? 24 : 27) ? 1 : 0), a = i * 64, g = i * 16; M[f].set(this.all.subarray(a, a + 64), A[f] * 64); H[f].set(this.G.subarray(g, g + 16), A[f] * 16); A[f]++; });
-    this.t.count = this.r.count = A[0] * 4; this.ft.count = this.fr.count = A[1] * 4; this.ft.visible = this.fr.visible = A[1] > 0; this.t.visible = this.r.visible = A[0] > 0; for (const a of [this.t.instanceMatrix, this.ft.instanceMatrix, this.sh.instanceMatrix, this.gh, this.gf]) a.needsUpdate = true;
+    this.t.count = this.r.count = A[0] * 4; this.ft.count = this.fr.count = A[1] * 4; this.ft.visible = this.fr.visible = A[1] > 0; this.t.visible = this.r.visible = A[0] > 0; for (const a of [this.t.instanceMatrix, this.ft.instanceMatrix, this.sh.instanceMatrix, this.gh, this.gf, this.ga]) a.needsUpdate = true;
   }
 }

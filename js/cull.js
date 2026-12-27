@@ -48,16 +48,18 @@ export function settle(scene) {
 }
 // Each frame: what the water hides, what is too small to see, and what is far enough for its simpler shape. zoom: 1 for the usual lens, less for a long one.
 // Behind the front of the great wave the sea surface is cut away, so nothing is hidden by water then.
-export function sift(eye, zoom, front) {
+// rough: how much coarser a pixel is than on the best quality; the simpler shapes may take over that much earlier.
+export function sift(eye, zoom, front, rough = 1) {
   const y = front ? -1e9 : U.uSea.value - DEPTH; for (const q of deep) q[0].visible = q[1] > y;
-  U.uZoom.value = zoom; for (const q of sets) { const s = q.s || q.m.boundingSphere, d = (Math.hypot(s.center.x - eye.x, s.center.y - eye.y, s.center.z - eye.z) - s.radius) * zoom; q.m.visible = q.top > y && d < q.cut && (q.crest === undefined || q.crest > lid.y); if (q.far) q.m.geometry = d > q.lod ? q.far : q.g; else if (q.steps) { let k = q.steps.length - 1; while (k && d < q.steps[k][0]) k--; q.m.geometry = q.steps[k][1]; q.m.material = q.steps[k][2]; } }
+  U.uZoom.value = zoom; zoom *= rough; for (const q of sets) { const s = q.s || q.m.boundingSphere, d = (Math.hypot(s.center.x - eye.x, s.center.y - eye.y, s.center.z - eye.z) - s.radius) * zoom; q.m.visible = q.top > y && d < q.cut && (q.crest === undefined || q.crest > lid.y); if (q.far) q.m.geometry = d > q.lod ? q.far : q.g; else if (q.steps) { let k = q.steps.length - 1; while (k && d < q.steps[k][0]) k--; q.m.geometry = q.steps[k][1]; q.m.material = q.steps[k][2]; } }
 }
 // While loading: the first three pictures show everything, in view or not, once in each shape. Nothing has to be sent to the graphics card in mid-race.
 export function reveal(scene, i) {
   if (!i) scene.traverse((o) => { if (o.isMesh && o.frustumCulled) { o.frustumCulled = false; bare.push(o); } }); if (i === 3) { for (const o of bare) o.frustumCulled = true; bare.length = 0; }
   if (i < 3) for (const q of sets) { q.m.visible = true; if (q.far) q.m.geometry = i ? q.g : q.far; else if (q.steps) { const k = q.steps[Math.min(i, q.steps.length - 1)]; q.m.geometry = k[1]; q.m.material = k[2]; } }
 }
-export function mirrorNear(x, z) { for (const [m, d] of near) { const s = m.boundingSphere; m.layers.mask = Math.hypot(s.center.x - x, s.center.z - z) - s.radius < d ? 3 : 1; } }
+export const GLASS = 3, BACK = 230; // the layer only the rear-view mirror shows, and how far back it shows repeated things
+export function mirrorNear(x, z) { for (const [m, d] of near) { const s = m.boundingSphere, q = Math.hypot(s.center.x - x, s.center.z - z) - s.radius; m.layers.mask = 1 | (q < d ? 2 : 0) | (q < BACK ? 1 << GLASS : 0); } }
 
 // A lighter copy of a model for the distance: vertices that fall into one small cell become one. It shares the original's vertices.
 export function coarse(g, cell, kinds = true) {
