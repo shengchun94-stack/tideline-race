@@ -54,8 +54,9 @@ legend { font-size: 14px; color: rgba(241, 245, 239, .78); padding: 0 0 6px; }
 .seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; }
 .seg span { display: grid; place-items: center; min-height: 44px; font-size: 16px; font-weight: 700; background: rgba(241, 245, 239, .1); border-right: 1px solid rgba(3, 23, 28, .6); }
 .seg label:hover span { background: rgba(241, 245, 239, .2); }
-#where { display: grid; grid-template-columns: 1.2fr 1fr; gap: 12px; }
-#where .seg span { font-size: 15px; padding: 0 4px; text-align: center; }
+#where { display: grid; grid-template-columns: 1.45fr 1fr; gap: 12px; }
+#where .seg { grid-auto-columns: auto; }
+#where .seg span { font-size: 15px; padding: 0 4px; text-align: center; white-space: nowrap; }
 #levelHill p { min-height: 44px; display: grid; place-items: center; font-size: 15px; font-weight: 700; background: rgba(241, 245, 239, .1); color: var(--foam); }
 .seg input:checked + span { background: var(--foam); color: var(--deep); }
 #best { display: none; font-size: 15px; min-height: 23px; color: rgba(241, 245, 239, .86); }

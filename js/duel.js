@@ -8,7 +8,7 @@ import { tidy } from './board.js';
 import { clamp, damp, lerp, wrapAngle, WEB } from './util.js';
 
 const $ = (id) => document.getElementById(id), VER = 2, SEATS = 6, LEAD = 5600, FIELDS = 16, A = Math.abs;
-export const COURSES = { normal: '潮港環線', pass: '霧鳴嶺', drill: '白鹽灘' };
+export const COURSES = { normal: '潮港環線', pass: '霧鳴嶺', drill: '白鹽灘', dock: '鏽錨灣' };
 const SUITS = [['#b3202a', '#f3e9d8', '#ff7d70'], ['#e0a012', '#14222a', '#ffd36b'], ['#1f7a4d', '#f1f5ef', '#5fd09a'], ['#dfe3e0', '#c2321f', '#e9efec'], ['#6a3fb0', '#f0d9ff', '#c39bff'], ['#e2601c', '#101a1e', '#ffa45c']]; // by seat: paint, trim, colour on the map
 const now = () => performance.now(), num = (v) => typeof v === 'number' && Number.isFinite(v), r2 = (v) => Math.round(v * 100) / 100, r3 = (v) => Math.round(v * 1000) / 1000;
 const swap = (list, i, v) => list.map((q, k) => (k === i ? v : q)), wait = (ms) => new Promise((f) => setTimeout(f, ms));

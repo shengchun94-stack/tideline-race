@@ -1,6 +1,7 @@
 // Car dynamics (course angle + slip angle model), collisions, and the rival driver.
 import * as THREE from 'three';
-import { pathA, pathB, pathP, Z, BRIDGE } from './track.js';
+import { pathA, pathB, pathP, pathD, Z, BRIDGE } from './track.js';
+import { LEAF, meet, taken, advise } from './works.js';
 import { clamp, lerp, damp, smooth, wrapAngle, mod } from './util.js';
 
 // Every car has a temperament of its own. top: m/s. acc, push: engine and jets. over: what the jets add to the top speed. burn: tank spent per second.
@@ -33,7 +34,7 @@ export function detail(id) {
 export const SPENT = [60, 112], WAKES = 150, WAKES1 = 100; // the sprinter tires between these seconds; the late one wakes on the third lap, or now at the latest. On the roads driven once: in the third section, or at WAKES1 (only slow runs get that far, so it is no part of the fingerprint in records.js: earlier runs keep their place)
 const G = 23;
 // Steel kickers: one on the breakwater, one that throws you through the sunken ring gate.
-export const RAMPS = [{ p: pathB, s: Z.bRing - 58, l: 17, h: 2.0, d0: -6, d1: 6 }, { p: pathA, s: Z.causeway0 + 66, l: 16, h: 1.8, d0: -8.4, d1: -1.4, shared: true }]; // shared: both routes run over it
+export const RAMPS = [{ p: pathB, s: Z.bRing - 58, l: 17, h: 2.0, d0: -6, d1: 6 }, { p: pathA, s: Z.causeway0 + 66, l: 16, h: 1.8, d0: -8.4, d1: -1.4, shared: true }, LEAF]; // shared: both routes run over it. own: it is drawn elsewhere
 const rampOn = (p, s, d) => { for (const r of RAMPS) if ((r.shared ? !p.open : r.p === p) && s > r.s && s < r.s + r.l && d > r.d0 - 0.85 && d < r.d1 + 0.85) return r; return null; }; // one pair of wheels on the steel is enough
 export const LAPS = 3;
 // Time in the air fills the tank: it starts as soon as the wheels are off the ground and speeds up the longer the flight lasts.
@@ -48,7 +49,7 @@ export class Car {
     this.comp = [0, 0, 0, 0]; this.fw = new THREE.Vector3(1, 0, 0); this.up = new THREE.Vector3(0, 1, 0); this.rt = new THREE.Vector3(0, 0, 1); this.pos = new THREE.Vector3(); this.reset(pathA, 0, 0);
   }
   reset(path, s, d, v = 0, lap = -1, keep = false) { // keep: put the car back on the road without touching its race
-    const c = path.at(s, d, {}), was = keep ? { laps: this.laps, lapT: this.lapT, energy: this.energy, pw: this.pw, near: this.near } : null; Object.assign(this, { path, s: path.wrap(s), d, x: c.x, y: c.y, z: c.z, v, psi: Math.atan2(c.tz, c.tx), beta: 0, om: 0, st: 0, dr: 0, drT: 0, drOff: 0, tier: 0, hook: 0, hookIn: false, hookOff: 0, lock: 0, brk: 0, bendK: 0, near60: false, bendD: 1, vy: 0, air: 0, airT: 0, energy: 0.35, boosting: 0, lit: false, dry: false, rh: 0, slip: 0, lap, spin: 0, spin2: 0, heave: 0, hv: 0, pit: 0, rol: 0, ax: 0, hit: 0, hitN: 0, wallT: 0, bump: 0, landed: 0, kick: 0, out: false, done: 0, jump: null, prevDrift: false, flew: 0, rush: 0, rushQ: 0, jet: 0, shove: 0, wide: 0, used: 0, stun: 0, numb: 0, cross: 0, beta0: 0, hookT: 0, burnout: 0, pw: 1, cut: 0, daze: 0, near: {}, tun: 0, rpm: 0.2, gear: 1, laps: [], lapT: 0, sF: c.ty, sR: c.ry, stuck: 0, evs: [], aim: undefined, _b: false }); if (was) Object.assign(this, was); else Object.assign(this, { clock: 0, woke: 0, turn: 0, chg: 0, surge: 0 }); this.temper();
+    const c = path.at(s, d, {}), was = keep ? { laps: this.laps, lapT: this.lapT, energy: this.energy, pw: this.pw, near: this.near } : null; Object.assign(this, { path, s: path.wrap(s), d, x: c.x, y: c.y, z: c.z, hw: c.hw, v, psi: Math.atan2(c.tz, c.tx), beta: 0, om: 0, st: 0, dr: 0, drT: 0, drOff: 0, tier: 0, hook: 0, hookIn: false, hookOff: 0, lock: 0, brk: 0, bendK: 0, near60: false, bendD: 1, vy: 0, air: 0, airT: 0, energy: 0.35, boosting: 0, lit: false, dry: false, rh: 0, slip: 0, lap, spin: 0, spin2: 0, heave: 0, hv: 0, pit: 0, rol: 0, ax: 0, hit: 0, hitN: 0, wallT: 0, bump: 0, landed: 0, kick: 0, out: false, done: 0, jump: null, prevDrift: false, flew: 0, rush: 0, rushQ: 0, jet: 0, shove: 0, wide: 0, used: 0, stun: 0, numb: 0, cross: 0, beta0: 0, hookT: 0, clock: (keep && this.clock) || 0, sWas: undefined, wk: 0, loose: 0, rise: 0, belt: 0, steam: 0, burnout: 0, pw: 1, cut: 0, daze: 0, near: {}, tun: 0, rpm: 0.2, gear: 1, laps: [], lapT: 0, sF: c.ty, sR: c.ry, stuck: 0, evs: [], aim: undefined, _b: false }); if (was) Object.assign(this, was); else Object.assign(this, { clock: 0, woke: 0, turn: 0, chg: 0, surge: 0 }); this.temper();
     path.at(this.s, 0, this.q); this.pose(0);
   }
   // Two cars change during the race: one starts in a fury and tires, the other wakes up late. turn: 0 early form, 1 late form.
@@ -70,7 +71,7 @@ export class Car {
     if (this.path.open) return (this.s - this.path.start) / this.path.len; const f = Z.fork, L = pathA.len, s = this.path === pathB && this.s > Z.bFork ? f + ((this.s - Z.bFork) * (L - f)) / (pathB.len - Z.bFork) : this.s; return this.lap + s / L; }
   get past() { const p = this.path; return p.open ? this.s - [p.start, ...p.cuts, p.end][clamp(this.lap, 0, 3)] : this.s < p.len / 2 ? this.s : this.s - p.len; } // metres beyond the line crossed last: the start, the end of a part or of a lap, the finish
   kmh() { return Math.abs(this.v) * 3.6; }
-  groundY(s, d, x) { if (this.path === pathA) { const t = mod(s, pathA.len); if (t > Z.bridge0 + 0.5 && t < Z.bridge1 - 0.5) { const q = this.world.bridge.deck_(x, d); return q ? q.y : null; } } return this.path.at(s, d, this.q).y; }
+  groundY(s, d, x) { if (this.path === pathA) { const t = mod(s, pathA.len); if (t > Z.bridge0 + 0.5 && t < Z.bridge1 - 0.5) { const q = this.world.bridge.deck_(x, d); return q ? q.y : null; } } const g = this.path.gap; if (g && s > g[0] && s < g[1]) return null; return this.path.at(s, d, this.q).y; }
   step(dt) {
     if (this.out) return;
     const I = this.input, P = this.P, A = Math.abs; let v = this.v;
@@ -132,7 +133,7 @@ export class Car {
     const L = this.path.len; if (pass) { const w = this.path, n = this.s >= w.end ? 3 : this.s >= w.cuts[1] ? 2 : this.s >= w.cuts[0] ? 1 : this.s >= w.start ? 0 : -1; if (n > this.lap) { this.lap++; this.evs.push('lap'); } } else if (ps > L * 0.75 && this.s < L * 0.25) { this.lap++; this.evs.push('lap'); } else if (ps < L * 0.25 && this.s > L * 0.75) this.lap--;
     if (pass) { /* one road, no fork */ } else if (this.path === pathA && this.lap === 1 && this.s > 2400 && this.s < Z.fork - 60) { this.path = pathB; this.s = pathB.project(this.x, this.z, this.s, this.pr).s; } else if (this.path === pathB && this.lap !== 1 && this.s < 2000) { this.path = pathA; this.s = pathA.project(this.x, this.z, this.s, this.pr).s; }
     // walls
-    const lim = p.hw - 1.05 - A(this.beta) * 0.7, c = this.path.at(this.s, 0, this.q); this.wallT = Math.max(0, this.wallT - dt);
+    const c = this.path.at(this.s, 0, this.q); let lim = p.hw - 1.05 - A(this.beta) * 0.7; this.wallT = Math.max(0, this.wallT - dt); if (this.path === pathD) { const w = taken(this.s, this.d < 0 ? -1 : 1, this.clock); if (w.d) { lim -= w.d; if (A(this.d) > lim) { this.scrape = 0.12; this.hitN = this.d < 0 ? -1 : 1; this.v *= 1 - (0.5 + 2.6 * w.slope) * dt; if (this.wallT <= 0) { this.hit = Math.max(this.hit, 0.5); this.evs.push('block'); } this.wallT = 0.3; } } } /* a sliding block pushes the car over without turning it: it costs speed, not the line */
     if (A(this.d) > lim && !(this.jump && this.y < c.y - 6)) {
       const sd = Math.sign(this.d), over = A(this.d) - lim, rl = Math.hypot(c.rx, c.rz), nx = (c.rx / rl) * sd, nz = (c.rz / rl) * sd; this.x -= nx * over; this.z -= nz * over; this.d = lim * sd;
       let vx = Math.cos(this.psi) * v, vz = Math.sin(this.psi) * v; const vn = vx * nx + vz * nz;
@@ -144,17 +145,17 @@ export class Car {
     const road = this.groundY(this.s, this.d, this.x), gy = road === null ? null : road + this.rh;
     if (this.jump) { const j = this.jump; j.t += dt; this.vy = j.vy - j.g * j.t; this.y += this.vy * dt; this.fly(dt); if (this.vy < 0 && gy !== null && this.y <= gy) { this.y = gy; this.jump = null; this.air = 0; this.airT = 0; this.landed = 1; this.hv = -3.4; this.vy = 0; this.evs.push('land'); } else this.air = 1; }
     else if (gy === null) { this.vy -= G * 1.25 * dt; this.y += this.vy * dt; this.air = 1; this.airT += dt; }
-    else { const ny = this.y + this.vy * dt - 0.5 * G * dt * dt; if (ny > gy + (pass ? 0.6 : this.air ? 0 : 0.035)) { /* no ramps on the roads driven once: there the wheels stay down over every dip, or brakes and slide would let go unseen */ this.vy -= G * dt; this.y = ny; this.air = 1; this.fly(dt); } else { let gv = clamp((gy - this.y) / dt, -40, 40); if (R) gv = Math.min(gv, (c.ty + grade) * v + 0.4); if (this.air && this.airT > 0.22) { this.landed = clamp((gv - this.vy) / 14); this.hv -= clamp((gv - this.vy) * 0.22, 0, 3.4); this.evs.push('land'); } this.vy = lerp(this.vy, gv, this.air ? 1 : 0.5); if (this.y > gy + 0.04) this.vy = gv; this.y = gy; this.air = 0; this.airT = 0; } }
+    else { const ny = this.y + this.vy * dt - 0.5 * G * dt * dt; if (ny > gy + (pass && !(this.loose > 0) ? 0.6 : this.air ? 0 : 0.035)) { /* no ramps on the roads driven once: there the wheels stay down over every dip, or brakes and slide would let go unseen */ this.vy -= G * dt; this.y = ny; this.air = 1; this.fly(dt); } else { let gv = clamp((gy - this.y) / dt, -40, 40); if (R) gv = Math.min(gv, (c.ty + grade) * v + 0.4); if (this.air && this.airT > 0.22) { this.landed = clamp((gv - this.vy) / 14); this.hv -= clamp((gv - this.vy) * 0.22, 0, 3.4); this.evs.push('land'); } this.vy = lerp(this.vy, gv, this.air ? 1 : 0.5); if (this.y > gy + 0.04) this.vy = gv; this.y = gy; this.air = 0; this.airT = 0; } }
     if (!this.air) { const e = 1.45, a1 = this.groundY(this.s + e, this.d, this.x + e), a0 = this.groundY(this.s - e, this.d, this.x - e); if (a1 !== null && a0 !== null) this.sF = damp(this.sF, (a1 - a0) / (2 * e) + grade, 24, dt); this.sR = damp(this.sR, c.ry, 12, dt); } else { this.sF = damp(this.sF, clamp(this.vy / Math.max(20, v), -0.4, 0.35), 3, dt); this.sR = damp(this.sR, 0, 2, dt); }
     // gearbox feel
     const f = clamp(A(this.v) / (P.top + 8)), GR = [0, 0.13, 0.25, 0.39, 0.55, 0.74, 1.15]; let gr = 1; while (gr < 6 && f > GR[gr] * 1.0) gr++; if (gr !== this.gear) { if (gr > this.gear) { this.evs.push('shift'); this.shift = 0.12; } this.gear = gr; } this.shift = Math.max(0, (this.shift || 0) - dt); const lo = GR[gr - 1], hi = GR[gr]; const r = 0.34 + 0.66 * ((f - lo * 0.62) / (hi - lo * 0.62)); this.rpm = damp(this.rpm, clamp(I.gas || v > 4 ? r + (this.jet > 0.3 ? 0.05 : 0) - (this.shift ? 0.16 : 0) : 0.16 + 0.5 * I.gas, 0.13, 1.06), 16, dt);
-    this.stuck = this.isPlayer || v > 7 ? 0 : this.stuck + dt;
+    this.stuck = this.isPlayer || v > 7 ? 0 : this.stuck + dt; if (this.path === pathD) { this.rise = this.y - (gy ?? this.y); meet(this, dt); }
   }
   fly(dt) { if (!this.airT) this.flew = 0; this.airT += dt; const e = Math.min(1 - this.energy, airRate(this.airT) * this.P.air * this.rich * dt); this.energy += e; this.flew += e; }
   // Visual pose: springs, roll and wheel spin.
   pose(dt) {
     const v = this.v; this.hv += (-this.heave * 230 - this.hv * 17) * dt; this.heave = clamp(this.heave + this.hv * dt, -0.13, 0.16);
-    const rough = this.air ? 0 : Math.min(1, Math.abs(v) / 60) * (this.path === pathB && this.s > Z.bFork + 60 && this.s < Z.bMerge - 30 ? 0.014 : 0.0045), n = Math.sin(this.s * 1.9) * Math.sin(this.s * 0.73) * rough;
+    const rough = this.air ? 0 : Math.min(1, Math.abs(v) / 60) * (this.path === pathB && this.s > Z.bFork + 60 && this.s < Z.bMerge - 30 ? 0.014 : this.path.rough ? 0.0045 + this.path.sample(this.path.rough, this.s) * 0.26 : 0.0045), n = Math.sin(this.s * 1.9) * Math.sin(this.s * 0.73) * rough;
     this.pit = damp(this.pit, clamp(-this.ax * 0.0011, -0.02, 0.034) + (this.air ? 0.02 : 0), 8, dt); this.rol = damp(this.rol, clamp(this.om * v * 0.0017, -0.075, 0.075) + this.beta * 0.05, 7, dt);
     const yaw = this.yaw, ty = Math.atan2(this.q.tz ?? 0, this.q.tx ?? 1), dl = yaw - ty, cs = Math.cos(dl), sn = Math.sin(dl), fs = this.sF * cs + this.sR * sn, rs = -this.sF * sn + this.sR * cs; this.fs = fs; this.rs = rs;
     this.fw.set(Math.cos(yaw), fs - this.pit * 1 + n, Math.sin(yaw)).normalize(); this.rt.set(-Math.sin(yaw), rs + this.rol, Math.cos(yaw)).normalize(); this.up.crossVectors(this.rt, this.fw).normalize(); this.rt.crossVectors(this.fw, this.up).normalize();
@@ -188,7 +189,7 @@ export function drive(car, cars, dt, o = {}) {
   let lat = o.lat ?? p.sample(p.line, car.s + look) * 0.86 + car.lane * (o.wide || 1.5) * own, prize = false;
   // prizes: a kicker (time in the air fills the tank) and the pearls on the bay floor
   if (wit > 0.3 && car.energy < 0.92) {
-    for (const r of RAMPS) if (r.shared ? !p.open : r.p === p) { const g = r.s - car.s, w = (r.d1 - r.d0) / 2; if (g > -r.l && g < 125 && (wit > 0.7 || car.lane < 0)) { lat = lerp(lat, (r.d0 + r.d1) / 2 + clamp(car.lane, -1, 1) * (w - 1.3), smooth(125, 70, g)); prize = true; } }
+    for (const r of RAMPS) if (r.shared ? !p.open : r.p === p && !r.own) { const g = r.s - car.s, w = (r.d1 - r.d0) / 2; if (g > -r.l && g < 125 && (wit > 0.7 || car.lane < 0)) { lat = lerp(lat, (r.d0 + r.d1) / 2 + clamp(car.lane, -1, 1) * (w - 1.3), smooth(125, 70, g)); prize = true; } }
     if (!prize && o.orbs && p === pathB && car.s > 3700) for (let i = car.orb || 0; i < o.orbs.length; i++) { const q = o.orbs[i], g = q.s - car.s; if (g > 62) break; if (g > 5 && A(q.d - car.d) < 1 + g * 0.13) { lat = q.d; prize = true; break; } }
   }
   let hold = 300, near = 1e9; if (cars) for (const c of cars) { if (c === car || c.out) continue; let gap = c.s - car.s; if (!p.open) { if (gap > L / 2) gap -= L; if (gap < -L / 2) gap += L; } const cl = car.v - c.v, side = car.d - c.d; if (c.isPlayer) near = gap;
@@ -197,7 +198,7 @@ export function drive(car, cars, dt, o = {}) {
     else if (A(gap) < 5.4 && A(side) < 3) lat += Math.sign(side || 1) * (c.isPlayer ? 2 - wit : 1.3);
     else if (o.block && c.isPlayer && gap < -4.5 && gap > -34 && c.v > car.v - 2.5) lat = lerp(lat, c.d, Math.min(1, o.block * (0.3 + 0.7 * car.mood) * smooth(-34, -22, gap))); } // covers the line the player wants
   let cap = 300; if (o.notes) for (const n of o.notes) if (n.p === p && car.s > n.a && car.s < n.b) { lat = lerp(lat, n.lat, smooth(n.a, n.a + 60, car.s)); cap = n.v; } // pace notes: where the best driver sets the car up for a corner nobody can steer into
-  const hw = p.sample(p.hw, car.s + look) - 2.1; lat = clamp(lat, -hw, hw); car.aim = car.aim === undefined ? lat : damp(car.aim, lat, 3.2 + wit, dt);
+  if (p === pathD) lat = advise(car, lat, 0.35 + 0.65 * wit); const hw = p.sample(p.hw, car.s + look) - 2.1; lat = clamp(lat, -hw, hw); car.aim = car.aim === undefined ? lat : damp(car.aim, lat, 3.2 + wit, dt);
   const t = p.at(car.s + look, car.aim, (car._t ||= {})), err = wrapAngle(Math.atan2(t.z - car.z, t.x - car.x) - car.psi); I.steer = clamp(err * 4.4, -1, 1);
   const hold0 = Math.sqrt((car.P.grip * car.hk) / 30); let vt = 200; for (const a of [0.05, 0.35, 0.7, 1.05]) vt = Math.min(vt, p.sample(o.plain ? p.vmax : p.vfast || p.vmax, car.s + v * a) * (0.925 + 0.075 * car.skill) * (o.brave || 1) * hold0 + a * 5); vt *= 1 + clamp(car.pw * car.vig - 0.96, -0.3, 0.2) * 0.8; if (o.vmax) vt = Math.min(vt, o.vmax); vt = Math.min(vt, hold, cap);
   car.hold0 = Math.min(hold, cap, o.vmax || 300); I.gas = v < vt ? 1 : 0; I.brake = v > vt + 2.5 ? clamp((v - vt) / 9) : 0;

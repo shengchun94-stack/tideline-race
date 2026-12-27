@@ -1,6 +1,6 @@
 // Road ribbons, wet asphalt with screen-space reflections, barriers and guide lights.
 import * as THREE from 'three';
-import { pathA, pathB, pathP, pathT, Z, STEP } from './track.js';
+import { pathA, pathB, pathP, pathT, pathD, Z, STEP } from './track.js';
 import { U, patch, toViewN } from './gfx.js';
 import { Builder } from './geo.js';
 
@@ -13,10 +13,10 @@ function paint() {
 const WORDS = () => [[92, 0, 17, 3], [Z.hair0 - 95, -2.9, 10, 0], [Z.hair0 - 95, 2.9, 10, 0], [Z.tunnel0 - 80, 0, 17, 2], [Z.fork - 60, -2.9, 17, 1], [560, 2.9, 10, 0], [560, -2.9, 10, 0], [Z.hair1 + 60, 0, 17, 1]].map((v) => new THREE.Vector4(...v));
 // On the mountain the word 慢 stands before the bends that punish the most.
 const SLOW = () => { const p = pathP, B = []; for (let s = p.start + 100; s < p.end; s += 2) { const k = Math.abs(p.sample(p.k, s)); if (k > 1 / 23 && s - (B[B.length - 1] ?? -999) > 330) B.push(s); } return Array.from({ length: 8 }, (_, i) => new THREE.Vector4((B[i] ?? -900) - 62, 0, 9, 0)); };
-export function roadMaterial(kind = 0) { // 0 asphalt, 1 sea bed, 2 the mountain road, 3 the training ground
-  const tar = kind !== 1, hill = kind === 2, drill = kind === 3, run = hill ? pathP : drill ? pathT : null;
+export function roadMaterial(kind = 0) { // 0 asphalt, 1 sea bed, 2 the mountain road, 3 the training ground, 4 the dockyard
+  const tar = kind !== 1, hill = kind === 2, drill = kind === 3, dock = kind === 4, run = hill ? pathP : drill ? pathT : dock ? pathD : null;
   return patch(new THREE.MeshStandardMaterial({ color: 0xffffff, polygonOffset: kind === 1, polygonOffsetFactor: 2, polygonOffsetUnits: 2 }), {
-    key: 'road' + kind, ssr: true, uniforms: tar ? { tTx: { value: paint() }, uTx: { value: hill ? SLOW() : drill ? Array.from({ length: 8 }, () => new THREE.Vector4(-900, 0, 9, 0)) : WORDS() } } : {},
+    key: 'road' + kind, ssr: true, uniforms: tar ? { tTx: { value: paint() }, uTx: { value: hill ? SLOW() : drill || dock ? Array.from({ length: 8 }, () => new THREE.Vector4(-900, 0, 9, 0)) : WORDS() } } : {},
     vPars: (drill ? 'attribute float aZ; varying float vZ;\n' : '') + 'attribute vec3 aR; varying vec3 vR; \n#ifdef USE_INSTANCING\n attribute float aSeg;\n#endif\n',
     vMain: (drill ? 'vZ = aZ;\n' : '') + 'vR = aR;\n#ifdef USE_INSTANCING\n vR.y += aSeg;\n#endif\n',
     fPars: `${drill ? 'varying float vZ; ' : ''}varying vec3 vR; uniform vec2 uTun; float pud, inTun, gn, iron, ag, nr; vec3 stud; vec4 nA, nB; ${tar ? 'uniform sampler2D tTx; uniform vec4 uTx[8];' : ''}
@@ -48,7 +48,7 @@ export function roadMaterial(kind = 0) { // 0 asphalt, 1 sea bed, 2 the mountain
       ${hill ? 'float mid = ln(abs(lat) - .17, .055);' : 'mk = max(mk, ln(abs(lat) - hw * .34, .07) * step(fract(s / 14.), .42));'}
       if (${run ? `abs(s - ${run.start.toFixed(1)}) < 1.7 || abs(s - ${run.end.toFixed(1)}) < 1.7` : 'abs(s) < 1.7 || s > 4852.6'}) { float q = step(.5, fract(lat * .42)); float r = step(.5, fract((s + 9.) * .42)); mk = max(mk, abs(q - r)); }
       for (int i = 0; i < 8; i++) { vec2 q = vec2((lat - uTx[i].y) / 2.7 + .5, (s - uTx[i].x) / uTx[i].z + .5); if (q.x > .01 && q.x < .99 && q.y > 0. && q.y < 1.) mk = max(mk, textureLod(tTx, vec2((uTx[i].w + q.x) * .25, q.y), log2(max(wd.x * 47., wd.y * 256. / uTx[i].z) + 1e-3)).r); }
-      ${hill ? 'c = mix(c, vec3(.60, .29, .05), mid * (.35 + .65 * worn) * .9);' : ''} ${drill ? 'c *= 1.5; { float a = step(abs(lat), hw - 1.3); vec2 f = vec2(fract((s + abs(lat) * .62) / 11.), fract(s / 5.)), w = vec2(fwidth(s + abs(lat) * .62) / 11., fwidth(s) / 5.) + 1e-4; c = mix(c, vec3(.03, .46, .42), a * max(vZ, 0.) * smoothstep(0., w.x, f.x) * smoothstep(.34 + w.x, .34, f.x) * .8 * (.5 + .5 * worn)); c = mix(c, vec3(.78, .20, .015), a * max(-vZ, 0.) * smoothstep(0., w.y, f.y) * smoothstep(.3 + w.y, .3, f.y) * .8 * (.5 + .5 * worn)); }' : ''} c = mix(c, vec3(.62, .64, .62), mk * (.35 + .65 * worn) * .9);
+      ${hill ? 'c = mix(c, vec3(.60, .29, .05), mid * (.35 + .65 * worn) * .9);' : ''} ${drill ? 'c *= 1.5; { float a = step(abs(lat), hw - 1.3); vec2 f = vec2(fract((s + abs(lat) * .62) / 11.), fract(s / 5.)), w = vec2(fwidth(s + abs(lat) * .62) / 11., fwidth(s) / 5.) + 1e-4; c = mix(c, vec3(.03, .46, .42), a * max(vZ, 0.) * smoothstep(0., w.x, f.x) * smoothstep(.34 + w.x, .34, f.x) * .8 * (.5 + .5 * worn)); c = mix(c, vec3(.78, .20, .015), a * max(-vZ, 0.) * smoothstep(0., w.y, f.y) * smoothstep(.3 + w.y, .3, f.y) * .8 * (.5 + .5 * worn)); }' : ''} ${dock ? 'c *= 1.35; c = mix(c, vec3(.105, .066, .044) * (.6 + .8 * ag), smoothstep(.54, .74, nA.g * .6 + nB.g * .4) * .5); c = mix(c, vec3(.60, .36, .05), mk * (.25 + .75 * worn) * .8);' : 'c = mix(c, vec3(.62, .64, .62), mk * (.35 + .65 * worn) * .9);'}
       if (city > .5 && nr > .12) { float ms = (fract(s / 58. + .5) - .5) * 58., ml = lat - (mod(floor(s / 58. + .5), 2.) * 2. - 1.) * hw * .17, mr = length(vec2(ms, ml)), mh = 1. - smoothstep(.45, .46 + wd.x, mr); float gs = (fract(s / 29. + .25) - .5) * 29.; float dr = (1. - smoothstep(.42, .43 + wd.y, abs(gs))) * (1. - smoothstep(.17, .18 + wd.x, abs(abs(lat) - hw + .30)));
         float pt = mix(step(.5, fract(ms * 4.5)) * step(.5, fract(ml * 4.5)), .5, smoothstep(.02, .1, wd.x)); c = mix(c, vec3(.060, .054, .048) * (.5 + .6 * pt + .5 * smoothstep(.03, .01, abs(mr - .40))), mh); c = mix(c, vec3(.045) * step(.45, fract(gs * 9.)), dr); iron = max(mh, dr); }
       { vec2 sf = vec2(abs(lat) - hw * .34, (fract(s / 14. + .29) - .5) * 14.), se = vec2(abs(lat) - hw + .47, sf.y); float d = length(vViewPosition), g1 = ${hill ? '0.' : 'dotc(sf.x, .07, wd.x) * dotc(sf.y, .07, wd.y)'}, g2 = dotc(se.x, .07, wd.x) * dotc(se.y, .07, wd.y); stud = (vec3(1., .93, .80) * g1 + vec3(1., .42, .08) * g2) * 26. * exp(-d * .006); c = mix(c, vec3(.05), min(g1 + g2, 1.) * .8); } // road studs
@@ -74,7 +74,7 @@ export function roadMaterial(kind = 0) { // 0 asphalt, 1 sea bed, 2 the mountain
       vec3 Rw = normalize((vec4(reflect(-geometryViewDir, geometryNormal), 0.) * viewMatrix).xyz);
       if (material.roughness < .62) { vec3 Rs = normalize((vec4(reflect(-geometryViewDir, normalize(mix(normalize(vNormal), geometryNormal, .5))), 0.) * viewMatrix).xyz); vec4 ss = traceSSR(vW + vec3(0., .06, 0.), Rs, material.roughness); radiance = mix(radiance, ss.rgb, ss.a); } }`,
     out: `outgoingLight += stud * (1. - .5 * pud) + carLight(diffuseColor.rgb, .45 + 2.2 * nB.r * gn); { vec3 bv = vW - uBeamPos; float bl = length(bv); float bm = pow(max(dot(bv / bl, uBeamDir), 0.), 900.) * uBeam * 9. / (1. + bl * .006); outgoingLight += diffuseColor.rgb * bm * vec3(1., .93, .75);
-      ${tar ? `float lp = ${run ? '22.' : 's < 1010. || s > 4700. ? 34. : 46.'}; float ds = (fract(s / lp + .5) - .5) * lp; float q = exp(-(ds * ds * .012 + sq(abs(lat) - hw * .55) * .05)); outgoingLight += diffuseColor.rgb * vec3(1., .62, .32) * q * ${drill ? '0.' : hill ? 'max(smoothstep(7.15, 7.5, hw), max(smoothstep(60., 40., abs(s - ' + pathP.start.toFixed(1) + ')), smoothstep(60., 40., abs(s - ' + pathP.end.toFixed(1) + ')))) * 5.' : '5.5'} * uPower * (1. - inTun);
+      ${tar ? `float lp = ${dock ? '44.' : run ? '22.' : 's < 1010. || s > 4700. ? 34. : 46.'}; float ds = (fract(s / lp + .5) - .5) * lp; float q = exp(-(ds * ds * .012 + sq(abs(lat) - hw * .55) * .05)); outgoingLight += diffuseColor.rgb * vec3(1., .62, .32) * q * ${drill ? '0.' : dock ? '3.4' : hill ? 'max(smoothstep(7.15, 7.5, hw), max(smoothstep(60., 40., abs(s - ' + pathP.start.toFixed(1) + ')), smoothstep(60., 40., abs(s - ' + pathP.end.toFixed(1) + ')))) * 5.' : '5.5'} * uPower * (1. - inTun);
       outgoingLight += diffuseColor.rgb * vec3(1., .78, .52) * inTun * (6. + 9. * smoothstep(.35, .5, abs(fract(s / 12.) - .5))) * mix(.3, 1., uPower);` : ''} }`,
   });
 }

@@ -8,7 +8,7 @@ import { PERF } from './vehicle.js';
 import { spec } from './cars.js';
 
 export const TOP = 10, NAME = 12, SITE = 'https://shengchun94-stack.github.io/tideline-race/';
-const BOARDS = { hard: `潮港環線－${MAPS.hard}`, pass: MAPS.pass, drill: MAPS.drill }; // the maps with a shared ranking; 近海 and 外海 only have the player's own five
+const BOARDS = { hard: `潮港環線－${MAPS.hard}`, pass: MAPS.pass, drill: MAPS.drill, dock: MAPS.dock }; // the maps with a shared ranking; 近海 and 外海 only have the player's own five
 const OLD_OK = true; // for now runs from before can be sent in from the list too. false: only straight from the finish line
 // Only the public site itself uses the real ranking. A copy opened at any other address, such as a test page, has none unless it names a database of its own.
 const HOME = { project: globalThis.TIDE_BOARD || globalThis.location?.origin === new URL(SITE).origin ? 'tideline-race' : '', url: 'https://firestore.googleapis.com/v1/', ...(globalThis.TIDE_BOARD || {}) };

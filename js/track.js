@@ -209,12 +209,13 @@ const PLAN = [
   R_(82, 60, 0.07), S_(90, 0.08), R_(172, 17, 0.03), S_(108, 0.08), L_(178, 16, 0.03), S_(110, 0.08), R_(178, 16, 0.03), S_(110, 0.08), L_(178, 16, 0.03), S_(100, 0.08), R_(178, 16, 0.03), S_(100, 0.08), L_(176, 16, 0.03), S_(130, 0.08), R_(46, 110, 0.07), S_(40, 0.06), L_(58, 85, 0.06), S_(150, 0.08), R_(108, 23, 0.04), S_(60, 0.05), L_(76, 38, 0.05), S_(80, 0.06), 'trick', R_(26, 80, 0.06), R_(84, 22, 0.04), S_(30, 0.05), L_(96, 26, 0.05), S_(330, 0.03), 'end', S_(340, 0.005),
 ];
 function course(plan, name, o) { // far from the harbour and from each other, so no world ever shows in another. o: x, z, y where it begins, hw half the width, more: extra width in tight bends
-  const raw = [], mark = { cuts: [], tricks: [], bends: [], end: 0 }; let { x, z, y } = o, h = 0, s = 0, hw = o.hw, g = o.g, tag = '';
+  const raw = [], mark = { cuts: [], tricks: [], bends: [], works: [], end: 0 }, R = []; let { x, z, y } = o, h = 0, s = 0, hw = o.hw, g = o.g, tag = '', base = o.hw, rough = 0;
   for (const q of plan) {
     if (q === 'cut') mark.cuts.push(s); else if (q === 'trick') mark.tricks.push(s); else if (q === 'end') mark.end = s; else if (typeof q === 'string') tag = q; // 'gas' or 'brake': how the next bend wants to be taken
-    else { const [k, len, grade] = q, n = Math.round(len * 2), d = len / n; if (tag && k) { mark.bends.push({ s0: s, s1: s + len, how: tag, k }); tag = ''; } for (let i = 0; i < n; i++) { raw.push([x, z, y, hw]); h += k * d; x += Math.cos(h) * d; z += Math.sin(h) * d; g += (grade - g) * 0.03 * d; y -= g * d; hw += (o.hw + o.more * smooth(1 / 60, 1 / 24, Math.abs(k)) - hw) * 0.07 * d; s += d; } }
+    else if (!Array.isArray(q)) { if (q.hw) base = q.hw; if (q.rough !== undefined) rough = q.rough; if (q.kind) mark.works.push({ ...q, s: s + (q.at || 0) }); } // from here on: another width, another surface; or a machine that stands here (js/works.js)
+    else { const [k, len, grade] = q, n = Math.round(len * 2), d = len / n; if (tag && k) { mark.bends.push({ s0: s, s1: s + len, how: tag, k }); tag = ''; } for (let i = 0; i < n; i++) { raw.push([x, z, y + rough * (Math.sin(s * 0.47) + 0.8 * Math.sin(s * 0.71 + 1)) * 0.7, hw]); h += k * d; x += Math.cos(h) * d; z += Math.sin(h) * d; g += (grade - g) * 0.03 * d; y -= g * d; hw += (base + o.more * smooth(1 / 60, 1 / 24, Math.abs(k)) - hw) * 0.07 * d; s += d; R.push(rough); } }
   }
-  raw.push([x, z, y, hw]); const p = new Path(resample(raw, false), name, { open: true, soft: 5, room: o.room, level: o.level }); return Object.assign(p, mark, { start: 90 }); // a few places on the way: where the parts begin, where the road deceives, and the lines
+  raw.push([x, z, y, hw]); const p = new Path(resample(raw, false), name, { open: true, soft: 5, room: o.room, level: o.level }); if (R.some(Boolean)) { p.rough = new Float32Array(p.n); let r = 0; for (let i = 0; i < p.n; i++) { r += ((R[Math.min(R.length - 1, Math.round((i / (p.n - 1)) * R.length))] || 0) - r) * 0.12; p.rough[i] = r; } } return Object.assign(p, mark, { start: 90 }); // a few places on the way: where the parts begin, where the road deceives, and the lines
 }
 export const pathP = course(PLAN, 'P', { x: 6000, z: 0, y: 470, hw: 6.6, more: 1.3, g: 0.03, room: 2.3 });
 
@@ -227,4 +228,18 @@ const DRILL = [ // the radii are not for looks: on full throttle a slide needs a
   go(200), R_(76, 150, 0), go(60), L_(134, 88, 0), go(240), R_(174, 24, 0), go(120), L_(44, 130, 0), go(24), R_(70, 80, 0), go(20), L_(92, 60, 0), go(210), R_(96, 26, 0), go(150), R_(58, 170, 0), go(60), L_(170, 27, 0), go(170), R_(118, 100, 0), go(40), L_(52, 75, 0), go(350), 'end', go(340),
 ];
 export const pathT = course(DRILL, 'T', { x: 6000, z: 6000, y: 60, hw: 10, more: 1.5, g: 0, room: 2.6, level: true });
-export const RUNS = { pass: pathP, drill: pathT }; // the maps driven once from top to bottom, by the name of their choice in the menu
+
+// ---- the rusty anchorage: an old dockyard full of machines that never stopped. Wide quays, narrow lanes between containers, a dry dock ----
+const DOCK = [
+  // the old quay: belts in the road, anchors that swing across it
+  go(170), { kind: 'belt', len: 76, lanes: [-1, 1] }, go(190), R_(60, 120, 0), go(140), L_(100, 75, 0), go(76), { kind: 'anchor', ph: 0 }, go(84), { kind: 'anchor', ph: 0.36 }, go(84), { kind: 'anchor', ph: 0.7 }, go(96), R_(170, 20, 0), { rough: 0.035 }, go(52), { kind: 'rails' }, go(48), { kind: 'rails' }, go(76), L_(130, 40, 0),
+  go(80), { kind: 'belt', len: 60, lanes: [1, -1] }, go(150), R_(90, 55, 0), go(100), L_(62, 90, 0), go(70), { kind: 'anchor', ph: 0.5 }, go(80), R_(62, 48, 0), go(100), 'cut',
+  // the lanes between the containers: narrow and worn, with blocks that slide out and gates that change sides
+  { hw: 5.4, rough: 0.055 }, go(110), R_(90, 28, 0), go(48), { kind: 'block', side: 1, ph: 0 }, go(46), { kind: 'block', side: -1, ph: 0.5 }, go(46), L_(90, 26, 0), { hw: 6.2 }, go(76), { kind: 'gate', ph: 0 }, go(84), { hw: 5.6 }, R_(172, 18, 0), go(66), { kind: 'block', side: -1, ph: 0.2 }, go(74), L_(82, 36, 0), go(20), R_(70, 34, 0), go(20), L_(70, 34, 0), { hw: 6.2 }, go(70), { kind: 'gate', ph: 0.5 }, go(66), { hw: 5.4 }, { kind: 'block', side: 1, ph: 0.7 }, go(60), L_(90, 30, 0),
+  go(60), { kind: 'rails' }, go(46), { kind: 'rails' }, go(50), R_(90, 24, 0), { hw: 6.2 }, go(70), { kind: 'gate', ph: 0.25 }, go(80), { hw: 5.4 }, { kind: 'block', side: -1, ph: 0.4 }, go(56), { kind: 'block', side: 1, ph: 0.9 }, go(60), L_(90, 38, 0), go(90), 'cut',
+  // down into the dry dock, round the ship, out again and over the open bridge
+  { hw: 8, rough: 0.03 }, S_(140, 0.075), go(46), { kind: 'vent', d: -3.6, ph: 0 }, go(38), { kind: 'vent', d: 3.4, ph: 0.4 }, go(38), { kind: 'vent', d: 0, ph: 0.75 }, go(38), { kind: 'vent', d: -3.8, ph: 0.2 }, go(38), { kind: 'vent', d: 3.6, ph: 0.6 }, go(60), L_(75, 80, 0), go(30), S_(140, -0.075), { rough: 0.02 }, go(50), { kind: 'belt', len: 60, lanes: [1, -1] }, go(120), { kind: 'anchor', ph: 0.2 }, go(80), { kind: 'anchor', ph: 0.65 }, go(110), R_(165, 20, 0),
+  go(210), { kind: 'bridge' }, go(260), L_(66, 100, 0), go(60), R_(66, 70, 0), go(110), L_(168, 19, 0), go(80), { kind: 'anchor', ph: 0.1 }, go(110), R_(98, 62, 0), go(80), { kind: 'belt', len: 90, lanes: [1, 1] }, go(300), 'end', go(340),
+];
+export const pathD = course(DOCK, 'D', { x: 6000, z: 12000, y: 12, hw: 8.4, more: 1.2, g: 0, room: 2.4, level: true }); // a quay is flat: a tilted bend would dip under it
+export const RUNS = { pass: pathP, drill: pathT, dock: pathD }; // the maps driven once from top to bottom, by the name of their choice in the menu

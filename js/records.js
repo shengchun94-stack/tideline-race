@@ -4,7 +4,7 @@
 import { WEB } from './util.js';
 import { PERF, SPENT, WAKES } from './vehicle.js';
 
-export const MAPS = { easy: '近海', normal: '外海', hard: '暴風圈', pass: '霧鳴嶺', drill: '白鹽灘' };
+export const MAPS = { easy: '近海', normal: '外海', hard: '暴風圈', pass: '霧鳴嶺', drill: '白鹽灘', dock: '鏽錨灣' };
 export const KEEP = 5, LEAST = 60000; // LEAST: no map can be driven in less than a minute. A shorter time is not a run but a fault (one version ended a race by mistake with 0:01.000), so it is never shown, stored or sent
 const NEVER = ['invalid_argument', 'revoked', 'not_granted', 'capability_disabled', 'capability_removed']; // answers that will not change by asking again, such as for a visitor who may only look
 const wait = (ms) => new Promise((f) => setTimeout(f, ms));
