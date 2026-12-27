@@ -218,12 +218,13 @@ function course(plan, name, o) { // far from the harbour and from each other, so
 }
 export const pathP = course(PLAN, 'P', { x: 6000, z: 0, y: 470, hw: 6.6, more: 1.3, g: 0.03, room: 2.3 });
 
-// ---- the training ground: flat and wide, evenly spaced bends, each part repeats one technique ----
+// ---- the training ground: flat and wide. Two parts of evenly spaced bends that repeat one technique each, then a third that is simply a good road ----
 const G = (a, r) => ['gas', a > 0 ? R_(a, r, 0) : L_(-a, r, 0)], K = (a, r) => ['brake', a > 0 ? R_(a, r, 0) : L_(-a, r, 0)], go = (l) => S_(l, 0);
 const DRILL = [ // the radii are not for looks: on full throttle a slide needs about 130 m at top speed and 120 m after a slow bend, so every 'gas' bend is at least that wide
   go(320), ...G(70, 170), go(190), ...G(-70, 170), go(190), ...G(75, 155), go(190), ...G(-75, 155), go(190), ...G(80, 140), go(190), ...G(-80, 140), go(170), 'cut', // on the throttle: six sweeping bends
   go(170), ...K(180, 26), go(290), ...K(-180, 26), go(290), ...K(180, 22), go(290), ...K(-180, 22), go(290), ...K(180, 19), go(290), ...K(-180, 19), go(170), 'cut', // on the brake: six hairpins, two of each size
-  go(120), ...G(52, 150), go(130), ...G(-52, 150), go(130), ...G(52, 150), go(130), ...G(-52, 150), go(200), ...K(90, 22), go(200), ...K(-90, 22), go(190), ...G(95, 128), go(200), ...K(-95, 20), go(190), ...G(95, 128), go(200), ...K(-95, 20), go(340), 'end', go(340), // both in turn
+  // a real road: no two bends alike, nothing says how to take them, and both techniques are needed
+  go(200), R_(76, 150, 0), go(60), L_(134, 88, 0), go(240), R_(174, 24, 0), go(120), L_(44, 130, 0), go(24), R_(70, 80, 0), go(20), L_(92, 60, 0), go(210), R_(96, 26, 0), go(150), R_(58, 170, 0), go(60), L_(170, 27, 0), go(170), R_(118, 100, 0), go(40), L_(52, 75, 0), go(350), 'end', go(340),
 ];
 export const pathT = course(DRILL, 'T', { x: 6000, z: 6000, y: 60, hw: 10, more: 1.5, g: 0, room: 2.6, level: true });
 export const RUNS = { pass: pathP, drill: pathT }; // the maps driven once from top to bottom, by the name of their choice in the menu

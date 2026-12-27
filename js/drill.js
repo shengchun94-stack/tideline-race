@@ -52,7 +52,7 @@ function heaps(g, um) { // raked salt, waiting to be taken away
 export function buildDrill(scene, um) {
   const g = new THREE.Group(); scene.add(g); ground(g); const road = roadMaterial(3); // the paint before a bend: turquoise arrows for the throttle, orange bars for the brake
   for (let i = 0; i < P.n - 1; i += 60) { const q = ribbon(P, i, Math.min(i + 60, P.n - 1), (s, hw) => -hw - 0.35, (s, hw) => hw + 0.35), r = q.attributes.aR.array, z = new Float32Array(r.length / 3); for (let v = 0; v < z.length; v++) { const s = r[v * 3 + 1], b = P.bends.find((w) => s > w.s0 - 64 && s < w.s0 + 2); if (b) z[v] = (b.how === 'gas' ? 1 : -1) * smooth(b.s0 - 62, b.s0 - 56, s) * smooth(b.s0, b.s0 - 5, s) * (P.bends.some((w) => w !== b && s > w.s0 && s < w.s1 + 3) ? 0 : 1); } q.setAttribute('aZ', new THREE.BufferAttribute(z, 1)); const m = new THREE.Mesh(q, road); m.receiveShadow = true; g.add(m); }
-  walls(g, um); boards(g, um); heaps(g, um); arrows(g, P, () => false, 1.6);
-  gantries(g, um, P, [['白鹽灘', '第一段　油門甩尾', '#7ff3e4'], ['第二段　煞車甩尾', '六個髮夾，由寬到窄', '#ffb067'], ['第三段　綜合', '看牌子換技巧', '#f1f5ef'], ['終點', '訓練完成', '#f1f5ef']]);
+  walls(g, um); boards(g, um); heaps(g, um); arrows(g, P, () => false, 1.6, (s) => (s > P.cuts[1] ? 1 / 190 : 1 / 72)); // the third part has no boards: arrows in every bend, as on any road
+  gantries(g, um, P, [['白鹽灘', '第一段　油門甩尾', '#7ff3e4'], ['第二段　煞車甩尾', '六個髮夾，由寬到窄', '#ffb067'], ['第三段　實戰', '正常賽道，自己判斷', '#f1f5ef'], ['終點', '訓練完成', '#f1f5ef']]);
   return { g };
 }

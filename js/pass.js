@@ -48,9 +48,9 @@ function roadside(g, um) {
 }
 
 // arrows on the outside of every real bend
-export function arrows(g, P, hide, gain = 4) {
+export function arrows(g, P, hide, gain = 4, least = () => 1 / 72) { // least: how sharp a bend must be to get them
   const cv = document.createElement('canvas'); cv.width = 256; cv.height = 128; const q = cv.getContext('2d'); q.fillStyle = '#080a0a'; q.fillRect(0, 0, 256, 128); q.strokeStyle = '#ffb02e'; q.lineWidth = 25; for (const x of [34, 112, 190]) { q.beginPath(); q.moveTo(x - 16, 14); q.lineTo(x + 28, 64); q.lineTo(x - 16, 114); q.stroke(); } const ct = new THREE.CanvasTexture(cv); ct.colorSpace = THREE.SRGBColorSpace;
-  const C = []; for (let s = P.start + 60; s < P.end; s += 10) { const c = P.at(s, 0, {}); if (Math.abs(c.k) > 1 / 72 && !hide(s, c)) { const sd = -Math.sign(c.k), o = P.at(s, sd * (c.hw + 1.5), {}); C.push([o.x, o.y + 1.75, o.z, Math.atan2(-c.tx - c.rx * sd * 0.75, -c.tz - c.rz * sd * 0.75), sd]); } }
+  const C = []; for (let s = P.start + 60; s < P.end; s += 10) { const c = P.at(s, 0, {}); if (Math.abs(c.k) > least(s) && !hide(s, c)) { const sd = -Math.sign(c.k), o = P.at(s, sd * (c.hw + 1.5), {}); C.push([o.x, o.y + 1.75, o.z, Math.atan2(-c.tx - c.rx * sd * 0.75, -c.tz - c.rz * sd * 0.75), sd]); } }
   const pg = new THREE.PlaneGeometry(2.2, 1.1), uv = new Float32Array(C.length * 4), cm = new THREE.InstancedMesh(pg, glowMat(ct, gain), C.length); C.forEach((c, i) => { place(cm, i, c[0], c[1], c[2], c[3]); uv.set(c[4] < 0 ? [0, 0, 1, 1] : [1, 0, -1, 1], i * 4); }); pg.setAttribute('aUv', new THREE.InstancedBufferAttribute(uv, 4)); cm.frustumCulled = false; g.add(cm);
 }
 
