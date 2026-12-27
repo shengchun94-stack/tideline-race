@@ -3,7 +3,8 @@ import * as THREE from 'three';
 import { clamp, lerp, damp, smooth, wrapAngle, noise2 } from './util.js';
 
 // The view in the player's hairpin technique: how much of the body's angle it takes on, the most it turns away from the way the car goes (rad), and how far it looks ahead of its own lag (s).
-const VIEW = globalThis.VIEWK || { follow: 0.75, most: 1.02, lead: 0.1 };
+// The further the view turns away from the way the car goes, the more the car seems to be thrown sideways out of the bend: 60 degrees did, 23 do not.
+const VIEW = globalThis.VIEWK || { follow: 0.45, most: 0.42, lead: 0.1 };
 export class Rig {
   constructor(cam) { this.cam = cam; this.mode = 0; this.yaw = 0; this.dist = 6.6; this.shake = 0; this.trauma = 0; this.fov = 64; this.roll = 0; this.t = 0; this.pos = new THREE.Vector3(); this.look = new THREE.Vector3(); this.vel = new THREE.Vector3(); this.last = new THREE.Vector3(); this.shot = null; this.blend = 0; this.hy = 0; this.amount = 1; this.y = 0; this.punch = 0; this.far = 0; this.wide = 0; /* set by the awakening: metres and degrees on top */ }
   kick(v) { this.trauma = Math.min(1.2, this.trauma + v); }
