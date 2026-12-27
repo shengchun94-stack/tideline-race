@@ -38,7 +38,7 @@ const RIVALS = [
   { name: '方晴', id: 'fin', paint: '#1f6b4a', accent: '#f1f5ef', number: '66', color: '#5fd09a', skill: 0.915, mood: 0.2, lane: -0.2 },
   { name: '魏海生', id: 'rally', paint: '#aebabd', accent: '#123f50', number: '01', color: '#d5dfe0', skill: 0.905, mood: 0.6, lane: -1 },
 ];
-const ABOUT = { fin: '均衡型。六項性能都在中段，全程穩定，沒有明顯弱點。', tide: '極速型。直線和噴射強，每秒自動集氣 7%，車身極重；過彎極弱，甩尾集氣效率低、掉速多。', crest: '飄移型。加速、過彎極強，噴射極持久，甩尾集氣強、掉速少；極速偏低。', squall: '先攻型。起步遠勝其他車，前 1 分鐘極強；之後轉弱，1:52 降到谷底。', rally: '後勁型。第三圈或 2:30 覺醒，極速、噴射、集氣大增；前兩圈偏弱。' };
+const ABOUT = { fin: '均衡型。六項性能都在中段，全程穩定，沒有明顯弱點。', tide: '極速型。直線和噴射強，每秒自動集氣 7%，車身極重；過彎極弱，甩尾集氣效率低、掉速多。', crest: '飄移型。加速、過彎極強，噴射極持久，甩尾集氣強、掉速少；極速偏低。', squall: '先攻型。起步遠勝其他車，前 1 分鐘極強；之後轉弱，1:52 降到谷底。', rally: '後勁型。第三圈或 2:30 覺醒，噴射能量補滿，極速、噴射、集氣大增；前兩圈偏弱。' };
 const EVEN = { fin: -0.008, tide: -0.014, crest: 0.011, squall: -0.012, rally: -0.006 }; // level the cars out for the rivals, so that form decides who leads them
 const over = (c, dt) => clamp(c.past / Math.max(20, c.v), 0, dt); // time since the car crossed the line within this step
 const BAND = { // the rivals. base: engine, brave: speed carried into bends, care: grip on the road near the walls, need: tank level that lights the boost, wit: pearls, kickers, inside passes and boost duels
@@ -138,7 +138,7 @@ class Game {
   pickCar(id) {
     const P = this.player; this.opt.car = id; this.save(); P.id = id; P.P = { ...PERF[id] }; P.body = this.bodies[id]; for (const k of CARS) this.bodies[k].group.visible = k === id; this.card(); this.swing = 1;
   }
-  card() { const id = this.opt.car, t = ABOUT[id]; this.ui.carCard(id, !RUNS[this.opt.diff] ? t : t.replace('第三圈或 2:30 覺醒', '第三段覺醒').replace('前兩圈', '前兩段')); }
+  card() { const id = this.opt.car, t = ABOUT[id]; this.ui.carCard(id, !RUNS[this.opt.diff] ? t : t.replace('第三圈或 2:30 覺醒', '第三段或 1:40 覺醒').replace('前兩圈', '前兩段')); }
   counts(m, loud) { Object.assign(this.ui, { digits: !!RUNS[m], loud, wakeAt: m === 'drill' ? 68 : 70 }); } // the drones fly only over the harbour: elsewhere, and always in a duel, the screen counts
   bestText() { const m = this.opt.diff, hill = !!RUNS[m]; if (!this.net) this.counts(m, false); document.querySelectorAll('input[name=map]').forEach((i) => (i.checked = i.value === (hill ? m : 'sea'))); document.querySelectorAll('input[name=diff]').forEach((i) => (i.checked = i.value === this.opt.sea)); $('level').hidden = hill; $('levelHill').hidden = !hill; $('levelHill').querySelector('p').textContent = m === 'drill' ? '練習' : '困難'; $('tag').textContent = m === 'drill' ? '路寬、彎好預測，一段練一種甩尾。' : hill ? '單趟下山，三段路，彎比你想的急。' : '三圈之內，海會退走，然後回來。'; this.card(); const b = this.runs.top(this.opt.diff)[0]; $('best').textContent = b ? `這張圖的最快成績 ${fmtTime(b.ms / 1000)}，${spec(b.car).name}` : '這張圖還沒有紀錄。'; this.ui.top5(this); }
   read() {
@@ -242,8 +242,8 @@ class Game {
       if (e === 'jump') A.whoosh(1);
       if (e === 'launch') { const k = clamp((P.P.lau.a * P.P.lau.T) / 60, 0.7, 2), q = P.rushQ; A.launch(k * (0.5 + 0.5 * q)); rig.kick(0.15 + 0.22 * k * q); rig.punch = Math.min(1.45, 0.7 + 0.5 * k * q); if (k > 1.5 && q > 0.9) { post.g.flash = Math.max(post.g.flash, this.opt.flash ? 0.22 : 0.06); this.director.strike(P.x + Math.cos(P.psi) * 420 - Math.sin(P.psi) * 120, 0, P.z + Math.sin(P.psi) * 420 + Math.cos(P.psi) * 120, 1.3); } }
       if (e === 'spin') { A.screech(); rig.kick(0.22); }
-      if (e === 'wake') { A.gasp(); this.awk = { t: 0, hit: false }; P.energy = Math.max(P.energy, 0.8); }
-      if (e === 'burst') { const c = Math.cos(P.psi), s = Math.sin(P.psi), H = U.uHor.value; A.wake(); rig.kick(0.55); post.g.flash = Math.max(post.g.flash, this.opt.flash ? 0.24 : 0.04); this.director.strike(P.x + c * 330 - s * 70, 0, P.z + s * 330 + c * 70, 0.3); for (let i = 0; i < 44; i++) { const a = (i / 44) * 6.283, u = 9 + Math.random() * 13, g = 1.3 + Math.random() * 0.8; fx.pool.emit(P.x + Math.cos(a) * 1.6, P.y + 0.15, P.z + Math.sin(a) * 1.6, c * P.v * 0.72 + Math.cos(a) * u, 1.5 + Math.random() * 4, s * P.v * 0.72 + Math.sin(a) * u, 0.55 + Math.random() * 0.4, 0.4, 2.4, H.r * g + 0.55, H.g * g + 0.30, H.b * g + 0.06, 0.2, 0, 7, 1.1); } ui.pop('覺醒！'); this.director.later(ui.kept || ui.banT > 0 ? 4.9 : 1.2, () => { if (this.state === 'race' && P.woke) ui.hint('回瀾覺醒：動力和集氣大增', 2.8); }); }
+      if (e === 'wake') { A.gasp(); this.awk = { t: 0, hit: false }; P.energy = 1; }
+      if (e === 'burst') { const c = Math.cos(P.psi), s = Math.sin(P.psi), H = U.uHor.value; A.wake(); rig.kick(0.55); post.g.flash = Math.max(post.g.flash, this.opt.flash ? 0.24 : 0.04); this.director.strike(P.x + c * 330 - s * 70, 0, P.z + s * 330 + c * 70, 0.3); for (let i = 0; i < 44; i++) { const a = (i / 44) * 6.283, u = 9 + Math.random() * 13, g = 1.3 + Math.random() * 0.8; fx.pool.emit(P.x + Math.cos(a) * 1.6, P.y + 0.15, P.z + Math.sin(a) * 1.6, c * P.v * 0.72 + Math.cos(a) * u, 1.5 + Math.random() * 4, s * P.v * 0.72 + Math.sin(a) * u, 0.55 + Math.random() * 0.4, 0.4, 2.4, H.r * g + 0.55, H.g * g + 0.30, H.b * g + 0.06, 0.2, 0, 7, 1.1); } ui.pop('覺醒！'); this.director.later(ui.kept || ui.banT > 0 ? 4.9 : 1.2, () => { if (this.state === 'race' && P.woke) ui.hint('回瀾覺醒：能量補滿，動力和集氣大增', 2.8); }); }
       if (e === 'tired') { ui.pop('爆發力開始消退'); A.sigh(); }
       if (e === 'dry' && !this.toldDry && this.state === 'race' && ui.hintT <= 0) { this.toldDry = true; ui.hint(RUNS[this.diff] ? '能量用完了，甩尾可以補充' : '能量用完了，甩尾或飛越跳台可以補充', 3); }
       if (e === 'exit' && !this.toldTier && P.tier < 3 && this.state === 'race' && ui.hintT <= 0) { this.toldTier = true; ui.hint('甩久一點：光色由青轉金再轉紅，出彎更快', 3.2); }

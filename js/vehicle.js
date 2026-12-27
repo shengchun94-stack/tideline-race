@@ -30,7 +30,7 @@ export function detail(id) {
     return [top * 3.6, (top + p.over * f.j) * 3.6, t, Math.sqrt(p.grip * f.h * 100) * 3.6, p.drift * f.h, (p.shed ?? 1) * 100, p.gain * f.g, p.air * f.g, flow * 100, 1 / (p.burn - flow), (L.a / PERF.fin.lau.a) * 100, L.v * 3.6, L.T, p.mass];
   }; const a = of(F[0]), b = F[1] ? of(F[1]) : a; return a.map((v, i) => [v, b[i]]);
 }
-export const SPENT = [60, 112], WAKES = 150; // the sprinter tires between these seconds; the late one wakes on the third lap, or now at the latest
+export const SPENT = [60, 112], WAKES = 150, WAKES1 = 100; // the sprinter tires between these seconds; the late one wakes on the third lap, or now at the latest. On the roads driven once: in the third section, or at WAKES1 (only slow runs get that far, so it is no part of the fingerprint in records.js: earlier runs keep their place)
 const G = 23;
 // Steel kickers: one on the breakwater, one that throws you through the sunken ring gate.
 export const RAMPS = [{ p: pathB, s: Z.bRing - 58, l: 17, h: 2.0, d0: -6, d1: 6 }, { p: pathA, s: Z.causeway0 + 66, l: 16, h: 1.8, d0: -8.4, d1: -1.4, shared: true }]; // shared: both routes run over it
@@ -54,11 +54,11 @@ export class Car {
   // Two cars change during the race: one starts in a fury and tires, the other wakes up late. turn: 0 early form, 1 late form.
   temper() {
     const F = this.P.form, t = this.clock; if (!F) { this.vig = this.ak = this.rich = this.jk = this.hk = 1; this.flow = this.P.flow ?? 0.008; return; } const was = this.turn;
-    if (this.id === 'squall') { this.turn = smooth(SPENT[0], SPENT[1], t); if (was <= 0.06 && this.turn > 0.06) this.evs.push('tired'); } else { if (!this.woke && this.lap < 3 && (this.lap === 2 || (t >= WAKES && !this.path.open))) { this.woke = Math.max(t, 0.01); this.evs.push('wake'); } this.turn = this.woke ? smooth(0, 1.6, t - this.woke) : 0; }
+    if (this.id === 'squall') { this.turn = smooth(SPENT[0], SPENT[1], t); if (was <= 0.06 && this.turn > 0.06) this.evs.push('tired'); } else { if (!this.woke && this.lap < 3 && (this.lap === 2 || t >= (this.path.open ? WAKES1 : WAKES))) { this.woke = Math.max(t, 0.01); this.evs.push('wake'); } this.turn = this.woke ? smooth(0, 1.6, t - this.woke) : 0; }
     const [a, b] = F, k = this.turn, u = this.isPlayer ? 1 : 0.45, m = (n) => 1 + (lerp(a[n], b[n], k) - 1) * u; /* milder for the rivals, so that no one runs away with the race */ this.vig = m('e'); this.ak = 1 + (lerp(a.a ?? a.e, b.a ?? b.e, k) - 1) * u; /* pull off the corners, where it differs from the engine as a whole */ this.rich = m('g'); this.jk = m('j'); this.hk = m('h'); this.flow = lerp(a.f, b.f, k) * u + 0.008 * (1 - u);
   }
   // The lead (metres) this car should have by now if driven well: the rivals neither eat up an early lead nor sit and wait for the late charge, which has to win the distance back by itself.
-  get dawn() { const p = this.path; return this.lap < 0 ? 0 : p.open ? clamp((this.s - p.start) / (p.cuts[1] - p.start)) : clamp(Math.max(this.clock / WAKES, (this.lap + this.s / this.path.len) / 2)); } // how near the late one is to waking
+  get dawn() { const p = this.path; return this.lap < 0 ? 0 : p.open ? clamp(Math.max(this.clock / WAKES1, (this.s - p.start) / (p.cuts[1] - p.start))) : clamp(Math.max(this.clock / WAKES, (this.lap + this.s / this.path.len) / 2)); } // how near the late one is to waking
   get due() { const t = this.clock; return this.id === 'squall' ? 300 * smooth(2, 58, t) * (1 - smooth(80, 175, t)) : this.id === 'rally' ? -240 * smooth(15, 110, t) * (this.woke ? 1 - smooth(0, 46, t - this.woke) : 1) : 0; }
   // On the grid the throttle builds a charge and letting go drains it. A trigger held half way settles half way.
   rev(dt, gas) { const L = this.P.lau, to = gas * 1.2; this.chg = this.chg < to ? Math.min(to, this.chg + L.up * (0.45 + 0.55 * gas) * dt) : Math.max(to, this.chg - 0.7 * dt); }
