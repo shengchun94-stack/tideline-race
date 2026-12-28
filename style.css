@@ -141,7 +141,7 @@ body.film #hud { opacity: 0; }
 #pops { position: absolute; left: 50%; bottom: 27%; transform: translateX(-50%); display: grid; justify-items: center; gap: 2px; }
 #pops span { font-size: 21px; font-weight: 900; animation: pop 1.25s forwards; white-space: nowrap; }
 @keyframes pop { 0% { opacity: 0; transform: translateY(12px); } 12% { opacity: 1; transform: none; } 75% { opacity: 1; } 100% { opacity: 0; transform: translateY(-10px); } }
-#hint { position: absolute; left: 50%; top: max(20%, calc(var(--mt) + var(--mh) + 28px)); transform: translateX(-50%); font-size: 24px; font-weight: 900; }
+#hint { position: absolute; left: 50%; width: max-content; max-width: max(50vw, calc(100vw - 440px)); text-align: center; text-wrap: balance; top: max(20%, calc(var(--mt) + var(--mh) + 28px)); transform: translateX(-50%); font-size: 24px; font-weight: 900; }
 #banner { position: fixed; left: 50%; top: 27%; transform: translateX(-50%); display: grid; justify-items: center; z-index: 5; pointer-events: none; text-shadow: 0 2px 3px rgba(0, 20, 26, .7), 0 0 30px rgba(0, 20, 26, .7); white-space: nowrap; }
 #banner b { font: 400 clamp(54px, 7.4vw, 118px)/1 var(--show); clip-path: inset(-60%); animation: rise .6s cubic-bezier(.16, .9, .2, 1) backwards; }
 #banner span { font-size: clamp(17px, 1.7vw, 25px); font-weight: 700; margin-top: 12px; padding-top: 12px; border-top: 3px solid var(--coral); animation: line .7s .12s cubic-bezier(.16, .9, .2, 1) backwards; }
