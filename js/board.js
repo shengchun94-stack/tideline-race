@@ -9,7 +9,7 @@ import { CARS, ROADS, edition, retired } from './versions.js';
 import { spec } from './cars.js';
 
 export const TOP = 10, NAME = 12, SITE = 'https://shengchun94-stack.github.io/tideline-race/';
-const BOARDS = { hard: `潮港環線－${MAPS.hard}`, pass: MAPS.pass, drill: MAPS.drill, dock: MAPS.dock }; // the maps with a shared ranking; 近海 and 外海 only have the player's own five
+const BOARDS = { hard: `潮港環線－${MAPS.hard}`, pass: MAPS.pass, drill: MAPS.drill, dock: MAPS.dock, nap: MAPS.nap }; // the maps with a shared ranking; 近海 and 外海 only have the player's own five
 const EXTRA = { easy: `潮港環線－${MAPS.easy}`, normal: `潮港環線－${MAPS.normal}` }, OPENED = '2026-12-26T15:50:00Z'; // on the page of old runs these two show when the player has some there. OPENED: since when there is a shared ranking
 const OLD_OK = true; // for now runs from before can be sent in from the list too. false: only straight from the finish line
 // Only the public site itself uses the real ranking. A copy opened at any other address, such as a test page, has none unless it names a database of its own.

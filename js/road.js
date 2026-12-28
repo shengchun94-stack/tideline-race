@@ -13,6 +13,13 @@ function paint() {
 const WORDS = () => [[92, 0, 17, 3], [Z.hair0 - 95, -2.9, 10, 0], [Z.hair0 - 95, 2.9, 10, 0], [Z.tunnel0 - 80, 0, 17, 2], [Z.fork - 60, -2.9, 17, 1], [560, 2.9, 10, 0], [560, -2.9, 10, 0], [Z.hair1 + 60, 0, 17, 1]].map((v) => new THREE.Vector4(...v));
 // On the mountain the word 慢 stands before the bends that punish the most.
 const SLOW = () => { const p = pathP, B = []; for (let s = p.start + 100; s < p.end; s += 2) { const k = Math.abs(p.sample(p.k, s)); if (k > 1 / 23 && s - (B[B.length - 1] ?? -999) > 330) B.push(s); } return Array.from({ length: 8 }, (_, i) => new THREE.Vector4((B[i] ?? -900) - 62, 0, 9, 0)); };
+export const CARLIGHT = `      uniform vec4 uCP[6], uCL[6]; uniform vec3 uCT[6];
+      vec3 carLight(vec3 alb, float n){ // head lights, tail lights and boost flames of every car, on whatever shape the road has
+        vec3 o = vec3(0.), a2 = .045 + min(alb, vec3(.24)) * 2.4;
+        for (int i = 0; i < 6; i++) { vec4 q = uCP[i], l = uCL[i]; vec2 d = vW.xz - q.xy; float x = dot(d, q.zw), y = d.y * q.z - d.x * q.w; if (x < -11. || x > 33. || abs(y) > 8. || abs(vW.y - l.w) > 5.) continue;
+          if (x > 2.) { float X = (x - 2.) / 31., Y = abs(y) / 6.5, w = .16 + X * .62, e = .16 * (1. - X); o += vec3(.72, .86, 1.) * a2 * l.x * (exp(-sq((Y - e) / w) * 2.2) + exp(-sq((Y + e) / w) * 2.2)) * smoothstep(0., .07, X) * pow(1. - X, 1.7); }
+          float b = -x - 2.45; if (b > -5.) { float yy = y * y, k = smoothstep(-5., -1.5, b); o += k * n * (vec3(1., .060, .022) * l.y * (exp(-b * b * .13 - yy * .42) + 1.6 * exp(-b * b * .60 - yy * .70)) + uCT[i] * exp(-sq(b - 1.1) * .16 - yy * .42)); } }
+        return o; }`;
 export function roadMaterial(kind = 0) { // 0 asphalt, 1 sea bed, 2 the mountain road, 3 the training ground, 4 the dockyard
   const tar = kind !== 1, hill = kind === 2, drill = kind === 3, dock = kind === 4, run = hill ? pathP : drill ? pathT : dock ? pathD : null;
   return patch(new THREE.MeshStandardMaterial({ color: 0xffffff, polygonOffset: kind === 1, polygonOffsetFactor: 2, polygonOffsetUnits: 2 }), {
@@ -22,13 +29,7 @@ export function roadMaterial(kind = 0) { // 0 asphalt, 1 sea bed, 2 the mountain
     fPars: `${drill ? 'varying float vZ; ' : ''}varying vec3 vR; uniform vec2 uTun; float pud, inTun, gn, iron, ag, nr; vec3 stud; vec4 nA, nB; ${tar ? 'uniform sampler2D tTx; uniform vec4 uTx[8];' : ''}
       float dotc(float x, float r, float w){ return clamp((r + w * .5 - abs(x)) / w, 0., 1.) * min(1., 2. * r / w); } // a small mark, averaged over the pixel so it never flickers
       float ln(float x, float w){ float f = fwidth(x) + 1e-4; return 1. - smoothstep(w - f, w + f, abs(x)); }
-      uniform vec4 uCP[6], uCL[6]; uniform vec3 uCT[6];
-      vec3 carLight(vec3 alb, float n){ // head lights, tail lights and boost flames of every car, on whatever shape the road has
-        vec3 o = vec3(0.), a2 = .045 + min(alb, vec3(.24)) * 2.4;
-        for (int i = 0; i < 6; i++) { vec4 q = uCP[i], l = uCL[i]; vec2 d = vW.xz - q.xy; float x = dot(d, q.zw), y = d.y * q.z - d.x * q.w; if (x < -11. || x > 33. || abs(y) > 8. || abs(vW.y - l.w) > 5.) continue;
-          if (x > 2.) { float X = (x - 2.) / 31., Y = abs(y) / 6.5, w = .16 + X * .62, e = .16 * (1. - X); o += vec3(.72, .86, 1.) * a2 * l.x * (exp(-sq((Y - e) / w) * 2.2) + exp(-sq((Y + e) / w) * 2.2)) * smoothstep(0., .07, X) * pow(1. - X, 1.7); }
-          float b = -x - 2.45; if (b > -5.) { float yy = y * y, k = smoothstep(-5., -1.5, b); o += k * n * (vec3(1., .060, .022) * l.y * (exp(-b * b * .13 - yy * .42) + 1.6 * exp(-b * b * .60 - yy * .70)) + uCT[i] * exp(-sq(b - 1.1) * .16 - yy * .42)); } }
-        return o; }`,
+${CARLIGHT}`,
     color: `
       float lat = vR.x, s = vR.y, hw = vR.z;
       inTun = smoothstep(uTun.x - 6., uTun.x + 14., s) * (1. - smoothstep(uTun.y - 14., uTun.y + 6., s));

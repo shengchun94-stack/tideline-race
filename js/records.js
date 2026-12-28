@@ -4,12 +4,12 @@
 import { WEB } from './util.js';
 import { PERF, SPENT, WAKES } from './vehicle.js';
 
-export const MAPS = { easy: '近海', normal: '外海', hard: '暴風圈', pass: '霧鳴嶺', drill: '白鹽灘', dock: '鏽錨灣' };
+export const MAPS = { easy: '近海', normal: '外海', hard: '暴風圈', pass: '霧鳴嶺', drill: '白鹽灘', dock: '鏽錨灣', nap: '再睡五分鐘' };
 export const KEEP = 5, LEAST = 60000; // LEAST: no map can be driven in less than a minute. A shorter time is not a run but a fault (one version ended a race by mistake with 0:01.000), so it is never shown, stored or sent
 const NEVER = ['invalid_argument', 'revoked', 'not_granted', 'capability_disabled', 'capability_removed']; // answers that will not change by asking again, such as for a visitor who may only look
 const wait = (ms) => new Promise((f) => setTimeout(f, ms));
 // Every run carries a fingerprint of the car's numbers. Change a car and its older runs leave the list by themselves, but they are kept: nothing here ever deletes a run from the account.
-const LAID = { drill: 'c', dock: 'c' }; // a map whose road was laid anew (the letter counts the times): runs on the old one are kept too, but no longer compared
+const LAID = { drill: 'c', dock: 'd' }; // a map whose road was laid anew (the letter counts the times): runs on the old one are kept too, but no longer compared
 const print = (id, map) => stamp(id, map);
 export const stamp = (id, map) => { let h = 5381; for (const c of JSON.stringify([PERF[id], id === 'squall' ? SPENT : id === 'rally' ? WAKES : 0])) h = ((h * 33) ^ c.charCodeAt(0)) >>> 0; return h.toString(36) + (LAID[map] || ''); };
 const FIRST = { fin: '130o15n', tide: 'pwo5hv', crest: '1a9cpid', squall: 'midois', rally: '19cye4' }; // the numbers in force when runs did not carry a fingerprint yet

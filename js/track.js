@@ -209,13 +209,13 @@ const PLAN = [
   R_(82, 60, 0.07), S_(90, 0.08), R_(172, 17, 0.03), S_(108, 0.08), L_(178, 16, 0.03), S_(110, 0.08), R_(178, 16, 0.03), S_(110, 0.08), L_(178, 16, 0.03), S_(100, 0.08), R_(178, 16, 0.03), S_(100, 0.08), L_(176, 16, 0.03), S_(130, 0.08), R_(46, 110, 0.07), S_(40, 0.06), L_(58, 85, 0.06), S_(150, 0.08), R_(108, 23, 0.04), S_(60, 0.05), L_(76, 38, 0.05), S_(80, 0.06), 'trick', R_(26, 80, 0.06), R_(84, 22, 0.04), S_(30, 0.05), L_(96, 26, 0.05), S_(330, 0.03), 'end', S_(340, 0.005),
 ];
 function course(plan, name, o) { // far from the harbour and from each other, so no world ever shows in another. o: x, z, y where it begins, hw half the width, more: extra width in tight bends
-  const raw = [], mark = { cuts: [], tricks: [], bends: [], works: [], end: 0 }, R = []; let { x, z, y } = o, h = 0, s = 0, hw = o.hw, g = o.g, tag = '', base = o.hw, rough = 0;
+  const raw = [], mark = { cuts: [], tricks: [], bends: [], works: [], end: 0 }, R = [], up = []; let { x, z, y } = o, h = 0, s = 0, hw = o.hw, g = o.g, tag = '', base = o.hw, rough = 0;
   for (const q of plan) {
     if (q === 'cut') mark.cuts.push(s); else if (q === 'trick') mark.tricks.push(s); else if (q === 'end') mark.end = s; else if (typeof q === 'string') tag = q; // 'gas' or 'brake': how the next bend wants to be taken
-    else if (!Array.isArray(q)) { if (q.hw) base = q.hw; if (q.rough !== undefined) rough = q.rough; if (q.kind) mark.works.push({ ...q, s: s + (q.at || 0) }); } // from here on: another width, another surface; or a machine that stands here (js/works.js)
+    else if (!Array.isArray(q)) { if (q.hw) base = q.hw; if (q.rough !== undefined) rough = q.rough; if (q.step) up.push([s, q.step]); if (q.kind) mark.works.push({ ...q, s: s + (q.at || 0) }); } // from here on: another width, another surface; or a machine that stands here (js/works.js)
     else { const [k, len, grade] = q, n = Math.round(len * 2), d = len / n; if (tag && k) { mark.bends.push({ s0: s, s1: s + len, how: tag, k }); tag = ''; } for (let i = 0; i < n; i++) { raw.push([x, z, y + rough * (Math.sin(s * 0.47) + 0.8 * Math.sin(s * 0.71 + 1)) * 0.7, hw]); h += k * d; x += Math.cos(h) * d; z += Math.sin(h) * d; g += (grade - g) * 0.03 * d; y -= g * d; hw += (base + o.more * smooth(1 / 60, 1 / 24, Math.abs(k)) - hw) * 0.07 * d; s += d; R.push(rough); } }
   }
-  raw.push([x, z, y, hw]); const p = new Path(resample(raw, false), name, { open: true, soft: 5, room: o.room, level: o.level }); if (R.some(Boolean)) { p.rough = new Float32Array(p.n); let r = 0; for (let i = 0; i < p.n; i++) { r += ((R[Math.min(R.length - 1, Math.round((i / (p.n - 1)) * R.length))] || 0) - r) * 0.12; p.rough[i] = r; } } return Object.assign(p, mark, { start: 90 }); // a few places on the way: where the parts begin, where the road deceives, and the lines
+  raw.push([x, z, y, hw]); const p = new Path(resample(raw, false), name, { open: true, soft: 5, room: o.room, level: o.level }); if (R.some(Boolean)) { p.rough = new Float32Array(p.n); let r = 0; for (let i = 0; i < p.n; i++) { r += ((R[Math.min(R.length - 1, Math.round((i / (p.n - 1)) * R.length))] || 0) - r) * 0.12; p.rough[i] = r; } } for (const [a, dy] of up) for (let i = 0; i < p.n; i++) if (i * STEP > a) p.y[i] += dy; /* the road goes on higher or lower from here: only a lift, or a fall, leads there */ return Object.assign(p, mark, { start: 90 }); // a few places on the way: where the parts begin, where the road deceives, and the lines
 }
 export const pathP = course(PLAN, 'P', { x: 6000, z: 0, y: 470, hw: 6.6, more: 1.3, g: 0.03, room: 2.3 });
 
@@ -242,5 +242,21 @@ const DOCK = [
   go(60), { kind: 'shift', dir: -1, len: 50 }, go(150), { kind: 'bridge' }, go(168), { kind: 'press', ph: 0 }, go(36), { kind: 'press', ph: 0.86 }, go(56), L_(66, 100, 0), go(60), R_(66, 70, 0), go(56), { kind: 'post', ph: 0.7 }, go(54), L_(168, 19, 0), go(80), { kind: 'anchor', ph: 0.1 }, go(54), { kind: 'magnet', side: -1, ph: 0.6 }, go(56), R_(98, 62, 0), go(80), { kind: 'belt', len: 90, lanes: [1, 1] }, go(132), { kind: 'shot', ph: 0, len: 70 }, go(168), 'end', go(340),
 ];
 export const pathD = course(DOCK, 'D', { x: 6000, z: 12000, y: 12, hw: 8.4, more: 1.2, g: 0, room: 2.4, level: true }); // a quay is flat: a tilted bend would dip under it
-pathD.gentle = true; // rails only nudge there: the machines are what the map is about
-export const RUNS = { pass: pathP, drill: pathT, dock: pathD }; // the maps driven once from top to bottom, by the name of their choice in the menu
+
+// ---- a dream: one run through things that make no sense, high above the clouds. What they do is in js/dream.js ----
+const sharp = (a, r, was, lead, back = 0, mid = 20) => { // a tight bend of radius r that turns too far by `back` degrees and then swings back. Straights fill up the road that a bend of radius `was` would take: nothing behind it moves along the road
+  const g = Math.sign(a), arc = (q, m) => (q * Math.PI * m) / 180, turn = (q, m) => (q > 0 ? R_(q, m, 0) : L_(-q, m, 0)), A1 = Math.abs(a) + back, rest = arc(Math.abs(a), was) - lead - arc(A1, r) - (back ? mid + arc(back, 60) : 0); if (rest < 0) throw new Error('no room for this bend');
+  return [go(lead), turn(g * A1, r), ...(back ? [go(mid), turn(-g * back, 60)] : []), go(rest)];
+};
+const NAP = [
+  // 數羊: a bed as long as a street, a test nobody studied for, and a piano
+  S_(150, 0.02), S_(50, 0), { kind: 'sheep', dir: 1, ph: 0 }, go(56), { kind: 'sheep', dir: -1, ph: 0.2 }, go(56), { kind: 'sheep', dir: 1, ph: 0.45 }, go(62), ...sharp(70, 34, 150, 36, 40, 24), go(56), { kind: 'pillow', d: -4.6 }, go(44), { kind: 'pillow', d: 4.6 }, go(44), { kind: 'pillow', d: 0 }, go(96), ...sharp(-96, 30, 95, 26, 32, 20), go(56), { kind: 'sheep', dir: -1, ph: 0.6 }, go(48), { kind: 'sheep', dir: 1, ph: 0.1 }, go(64),
+  { kind: 'exam', q: 0 }, go(150), { kind: 'exam', q: 1 }, go(150), { kind: 'exam', q: 2 }, go(84), R_(64, 130, 0), go(46), { kind: 'piano', len: 495 }, go(495), go(44), 'cut',
+  // 垃圾車來了: through the lorry, up the lift, backwards past the camera, and an advertisement
+  go(84), { kind: 'truck', len: 48 }, go(48), go(96), ...sharp(-78, 32, 120, 20, 42, 20), go(40), { kind: 'pearl', dir: 1, ph: 0 }, go(44), { kind: 'pearl', dir: -1, ph: 0.3 }, go(44), { kind: 'pearl', dir: 1, ph: 0.6 }, go(90), { kind: 'lift' }, go(15), { step: 40 }, go(66), ...sharp(112, 26, 64, 20), go(52), { kind: 'back', len: 430 }, go(150), L_(50, 180, 0), go(123), { kind: 'cam' }, go(20), go(74), { kind: 'sheep', dir: 1, ph: 0.3 }, go(56), { kind: 'ad' }, go(150), 'cut',
+  // 媽媽來了: down the drain, a bath, a wash, a blow-dry, the cat, and what mother has in her hand
+  R_(52, 150, 0), go(100), { kind: 'loo' }, go(40), { step: -36 }, go(56), { kind: 'duck', row: [-5, 0.5, 5.6] }, go(42), { kind: 'duck', row: [-6.4, -2, 3.2] }, go(42), { kind: 'duck', row: [-3.4, 2.6, 6.6] }, go(72), { kind: 'drum', len: 280 }, go(70), { kind: 'sock', ph: 0 }, go(50), { kind: 'sock', ph: 0.3 }, go(50), { kind: 'sock', ph: 0.7 }, go(110), go(180), L_(165, 30, 0), { kind: 'dryer', len: 84 }, go(84), go(12), { kind: 'cat', len: 72 }, go(72), go(110), ...sharp(80, 30, 110, 14, 44, 18),
+  go(56), { kind: 'slipper', ph: 0 }, go(78), { kind: 'slipper', ph: 0.4 }, go(78), { kind: 'slipper', ph: 0.75 }, go(84), ...sharp(-56, 52, 130, 24), go(70), { kind: 'sheep', dir: 1, ph: 0.5 }, go(250), 'end', go(340),
+];
+export const pathN = course(NAP, 'N', { x: 6000, z: 18000, y: 330, hw: 9, more: 1.2, g: 0, room: 2.4, level: true });
+export const RUNS = { pass: pathP, drill: pathT, dock: pathD, nap: pathN }; // the maps driven once from top to bottom, by the name of their choice in the menu

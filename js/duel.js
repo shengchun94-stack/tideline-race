@@ -1,14 +1,15 @@
 // Up to six computers, one race. A four-digit room carries each driver's state twenty to thirty times a second; nothing is stored.
 // Every page drives only its own car. The others are drawn where they should be by now: their last known place on the road, carried forward by the age of the message.
 // The host's clock is everybody's clock. The host gives out the seats, calls the start and counts the wins.
-import { pathA, pathB } from './track.js';
+import { pathA, pathB, pathN } from './track.js';
+import { RIDES, pose } from './dream.js';
 import { Car, PERF } from './vehicle.js';
 import { spec, CarBody } from './cars.js';
 import { tidy } from './board.js';
 import { clamp, damp, lerp, wrapAngle, WEB } from './util.js';
 
-const $ = (id) => document.getElementById(id), VER = 3, SEATS = 6, LEAD = 5600, FIELDS = 16, A = Math.abs;
-export const COURSES = { normal: '潮港環線', pass: '霧鳴嶺', drill: '白鹽灘', dock: '鏽錨灣' };
+const $ = (id) => document.getElementById(id), VER = 4, SEATS = 6, LEAD = 5600, FIELDS = 16, A = Math.abs;
+export const COURSES = { normal: '潮港環線', pass: '霧鳴嶺', drill: '白鹽灘', dock: '鏽錨灣', nap: '再睡五分鐘' };
 const SUITS = [['#b3202a', '#f3e9d8', '#ff7d70'], ['#e0a012', '#14222a', '#ffd36b'], ['#1f7a4d', '#f1f5ef', '#5fd09a'], ['#dfe3e0', '#c2321f', '#e9efec'], ['#6a3fb0', '#f0d9ff', '#c39bff'], ['#e2601c', '#101a1e', '#ffa45c']]; // by seat: paint, trim, colour on the map
 const now = () => performance.now(), num = (v) => typeof v === 'number' && Number.isFinite(v), r2 = (v) => Math.round(v * 100) / 100, r3 = (v) => Math.round(v * 1000) / 1000;
 const swap = (list, i, v) => list.map((q, k) => (k === i ? v : q)), wait = (ms) => new Promise((f) => setTimeout(f, ms));
@@ -78,6 +79,7 @@ export class Duel {
     if (this.host) Object.assign(m, { map: this.map, vs: this.roster, win: this.wins, go: this.go, echo: this.roster.map((id) => { const F = this.foes.get(id); return F?.t ? [F.t, Math.round(c - F.last)] : null; }) }); this.sent = c; this.room.presence(m).catch(() => {});
   }
   pack(c, idle) {
+    if (c.ride && !idle) return [this.n, 0, c.lap, c.ride.w.s, r2(c.ride.d), 0, 0, 0, 0, 0, 0, r3(clamp(c.ride.t / c.ride.w.T)), 512, 0, 0, 0]; // in the lift or in the toilet: which one, and how far it has got
     const p = c.path, q = c.q, o = (this._o ||= {}), y = p.at(c.s, c.d, o).y, dl = wrapAngle(c.psi - Math.atan2(q.tz ?? 0, q.tx ?? 1)), f = (c.dr > 0 ? 1 : 0) | (c.dr < 0 ? 2 : 0) | (c.hook ? 4 : 0) | (c.air ? 8 : 0) | (c.input.brake > 0.1 ? 16 : 0) | (c.input.gas > 0.1 ? 32 : 0) | (c.rush > 0 ? 64 : 0) | (c.burnout > 0 ? 128 : 0) | (c.flat > 0 ? 256 : 0);
     return [this.n, p === pathB ? 1 : 0, c.lap, r2(c.s), r2(c.d), r2(clamp(c.y - y, -60, 60)), idle ? 0 : r2(c.v), c.air ? r2(c.vy - (o.ty || 0) * c.v) : 0, r3(dl), r3(c.beta), r3(c.om), r2(c.st), f, c.tier, r2(c.boosting), r2(c.jet)];
   }
@@ -136,10 +138,12 @@ export class Duel {
   // Another driver's car, moved to where it must be `back` seconds before this very moment.
   move(c, dt, back = 0) {
     const m = c.foe.got, x = m?.x; if (this.to !== undefined && c === this.g.net.find((q) => !q.out)) this.off += clamp(this.to - this.off, -20 * dt, 20 * dt); c.stale = !x || x[0] !== this.n || now() - m.at > 700; if (!x || x[0] !== this.n) { c.v = 0; return; }
+    if (x[12] & 512 && c.path === pathN) { const w = RIDES.find((q) => A(q.s - x[3]) < 1); if (!w) return; const u = clamp(x[11] + clamp((now() - back * 1000 + this.off - m.u) / 1000, 0, 0.6) / w.T); if (!c.ride) c.evs.push(w.kind); c.ride = { w, t: u * w.T, d: clamp(x[4], -6, 6) }; pose(c, w, u, c.ride.d); c.path.at(c.s, 0, c.q); c.lap = clamp(Math.round(x[2]), -1, 3); c.v = c.om = c.st = c.dr = c.hook = c.air = c.airT = c.boosting = c.jet = c.input.gas = c.input.brake = 0; c.sF = 0; c.temper(); return; }
+    const rode = !!c.ride; if (rode) { c.ride = null; c.size = 1; c.gone = 0; c.sR = 0; }
     const open = c.path.open, path = open ? c.path : x[1] === 1 ? pathB : pathA, age = clamp((now() - back * 1000 + this.off - m.u) / 1000, 0, 0.45), v = clamp(x[6], -15, 160), dl = x[8], k = path.sample(path.k, x[3]);
     let s = clamp(x[3], 0, path.len) + (v * Math.cos(dl) * age) / Math.max(0.5, 1 - k * x[4]), lap = clamp(Math.round(x[2]), -1, 3); const hw = path.sample(path.hw, s) - 0.9, d = clamp(x[4] + v * Math.sin(dl) * age * 0.7, -hw, hw); if (!open && s >= path.len) { s -= path.len; lap++; }
     // glide towards it; only a real jump, such as a car put back on the road, is shown as one
-    let e = s - (path === c.path ? path.wrap(c.s + c.v * dt) : s); if (!open) e = ((e + path.len * 1.5) % path.len) - path.len / 2; const far = A(e) > 30 || path !== c.path, u = far ? 1 : 1 - Math.exp(-dt * 11); c.s = path.wrap(s - e * (1 - u)); c.d = lerp(c.d, d, far ? 1 : u); c.path = path; c.lap = lap; c.v = v;
+    let e = s - (path === c.path ? path.wrap(c.s + c.v * dt) : s); if (!open) e = ((e + path.len * 1.5) % path.len) - path.len / 2; const far = A(e) > 30 || path !== c.path || rode, u = far ? 1 : 1 - Math.exp(-dt * 11); c.s = path.wrap(s - e * (1 - u)); c.d = lerp(c.d, d, far ? 1 : u); c.path = path; c.lap = lap; c.v = v;
     const o = path.at(c.s, c.d, this._p ||= {}), h = Math.max(-60, x[5] + x[7] * age - (x[12] & 8 ? 11 * age * age : 0)); c.up0 = far ? h : damp(c.up0 || 0, h, 18, dt); path.at(c.s, 0, c.q); c.x = o.x; c.z = o.z; c.y = o.y + c.up0; const ty = Math.atan2(c.q.tz, c.q.tx);
     c.rel = far || c.rel === undefined ? dl : c.rel + wrapAngle(dl - c.rel) * (1 - Math.exp(-dt * 14)); c.psi = ty + c.rel; c.beta = damp(c.beta, clamp(x[9], -1.5, 1.5), 14, dt); c.om = damp(c.om, x[10], 10, dt); c.st = damp(c.st, clamp(x[11], -1, 1), 14, dt); c.hw = hw + 0.9;
     const f = x[12] | 0, dr = f & 1 ? 1 : f & 2 ? -1 : 0, tier = clamp(Math.round(x[13]), 0, 3), b = clamp(x[14]); if (c.dr && !dr && c.tier > 0) c.evs.push('exit'); if (tier > c.tier) c.evs.push('tier'); if (!c.hook && f & 4) c.evs.push('hook'); if (c.boosting < 0.1 && b >= 0.1) c.evs.push('boost'); if (!c.rush && f & 64) { c.rushQ = 1; c.evs.push('launch'); }

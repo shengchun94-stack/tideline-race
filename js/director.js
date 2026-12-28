@@ -2,7 +2,9 @@
 import * as THREE from 'three';
 import { U, COMMON } from './gfx.js';
 import { W } from './ocean.js';
-import { pathA, pathB, pathP, pathT, pathD, RUNS, Z, BRIDGE } from './track.js';
+import { pathA, pathB, pathP, pathT, pathD, pathN, RUNS, Z, BRIDGE } from './track.js';
+import { MOON } from './nap.js';
+import { SECTIONS } from './napplay.js';
 import { WORKS } from './works.js';
 import { cur, blendLook, applyLook } from './looks.js';
 import { clamp, lerp, damp, smooth, curve, rng, noise2, fmtTime } from './util.js';
@@ -47,7 +49,7 @@ const geo = new THREE.IcosahedronGeometry(0.7, 4), mat = new THREE.ShaderMateria
     Object.assign(this, { todo: [], t: 0, lookA: 'storm', lookB: 'storm', lookT: 1, lookDur: 1, envT: 0, sea: 0, seaTo: 0, seaRate: 1.4, c: -4300, gapX: 0, vx: 0, waveOn: false, grow: 1, stage: 0, quake: 0, power: 1, alarm: 0, bolt: 5, light: 0, lightT: -1, gateY: world.gate.open, gateV: 0, launched: false, opened: false, jumped: false, padsOn: false, fails: this.fails || 0, brk: new Set(), said: new Set(), check: null, fail: null, orbN: 0, finT: -1, shut: false, slam: 0, slow: 1, beam: 0, lapSeen: -1, tr: [], tun: 0, siren: 0, flick: 0 });
     bridge.reset(); sp.ship.reset(); sp.wave.set(-9000, -34, false); sp.over.set(0, 0); sp.bars.set(false); this.g.road.cutOpen(false); world.gate.slab.position.y = world.gate.open; world.light.group.rotation.set(0, 0, 0); if (this.lightY === undefined) this.lightY = world.light.group.position.y; world.light.group.position.y = this.lightY; world.light.group.visible = true;
     this.orb.forEach((o) => { o.on = true; o.t = 0; }); this.orbM.visible = this.orbH.visible = false; this.pad.forEach((p) => { p.used = false; p.m.visible = false; });
-    U.uSea.value = 0; U.uBeam.value = 1; U.uAlarm.value = 0; U.uPower.value = 1; world.board.set('潮港環線', '第一圈　暴風警報', '#7ff3e4'); this.slow = 1; const W = RUNS[this.g.diff]; if (W === pathD) U.uSea.value = -0.6; /* sheltered water: no crest may reach the floor of the dry dock */ this.marks = []; this.bend = null; U.uSunDir.value.set(...(W === pathT ? [0.55, 0.62, 0.42] : W === pathD ? [-0.86, 0.2, 0.34] : W ? [0.891, 0.276, -0.36] : [0.86, 0.14, -0.46])).normalize(); if (W) { U.uBeam.value = 0; U.uSea.value = W === pathD ? 0 : W.y[45] - 40; } this.g.hill.sea.set(0, false); U.uMoon.value = 0; if (W && W !== pathT && W !== pathD) { this.g.hill.mist(60); U.uMoon.value = 1; } this.look(W === pathT ? 'noon' : W === pathD ? 'dusk' : W ? 'moon' : 'storm', 0.01); this.applyLook(1); this.env();
+    U.uSea.value = 0; U.uBeam.value = 1; U.uAlarm.value = 0; U.uPower.value = 1; U.uIce.value = RUNS[this.g.diff] === pathN ? 0.15 : 1; world.board.set('潮港環線', '第一圈　暴風警報', '#7ff3e4'); this.slow = 1; const W = RUNS[this.g.diff]; if (W === pathD) U.uSea.value = -0.6; /* sheltered water: no crest may reach the floor of the dry dock */ this.marks = []; this.bend = null; U.uSunDir.value.set(...(W === pathT ? [0.55, 0.62, 0.42] : W === pathD ? [-0.86, 0.2, 0.34] : W === pathN ? MOON : W ? [0.891, 0.276, -0.36] : [0.86, 0.14, -0.46])).normalize(); if (W) { U.uBeam.value = 0; U.uSea.value = W === pathD ? 0 : W === pathN ? 285 : W.y[45] - 40; } this.g.hill.sea.set(0, false); U.uMoon.value = 0; this.g.nap.show(W === pathN); if (W === pathP) { U.uCloudTop.value.setRGB(0.235, 0.295, 0.390); this.g.hill.mist(60); } if (W === pathP || W === pathN) U.uMoon.value = 1; this.look(W === pathT ? 'noon' : W === pathD ? 'dusk' : W === pathN ? 'dream' : W ? 'moon' : 'storm', 0.01); this.applyLook(1); this.env();
   }
   env() { this.g.sky.updateEnv(); this.envT = 0; }
   look(to, dur) { this.lookA = this.lookB; this.lookB = to; this.lookT = 0; this.lookDur = dur; }
@@ -81,11 +83,12 @@ const geo = new THREE.IcosahedronGeometry(0.7, 4), mat = new THREE.ShaderMateria
   }
   // -- the mountain and the training ground ----------------------------------
   hill(dt, real) {
-    const g = this.g, { player: P, rig, audio, music, ui } = g, p = RUNS[g.diff], flat = p === pathT, dock = p === pathD, s = P.s; this.t += dt; if (this.todo.length) { const due = this.todo.filter((q) => q[0] <= this.t); if (due.length) { this.todo = this.todo.filter((q) => q[0] > this.t); due.forEach((q) => q[1]()); } }
-    this.applyLook(dt); this.tun = this.hull = this.quake = 0; g.ts = 1; g.sun.intensity = cur.sunI; U.uPower.value = 1; U.uAlarm.value = 0; if (!dock) U.uSea.value = damp(U.uSea.value, P.y - 40, 0.7, dt); if (!dock && !flat) g.hill.mist(g.state === 'intro' ? [4350, 1300, 60][Math.max(0, g.shotN)] : s, g.state === 'intro' ? undefined : dt); // the mist lies a little below the car, all the way down; the dockyard stands in the real sea
+    const g = this.g, { player: P, rig, audio, music, ui } = g, p = RUNS[g.diff], flat = p === pathT, dock = p === pathD, nap = p === pathN, s = P.s; this.t += dt; if (this.todo.length) { const due = this.todo.filter((q) => q[0] <= this.t); if (due.length) { this.todo = this.todo.filter((q) => q[0] > this.t); due.forEach((q) => q[1]()); } }
+    this.applyLook(dt); this.tun = this.hull = this.quake = 0; g.ts = 1; g.sun.intensity = cur.sunI; U.uPower.value = 1; U.uAlarm.value = 0; if (!dock && !nap) U.uSea.value = damp(U.uSea.value, P.y - 40, 0.7, dt); if (!dock && !flat && !nap) g.hill.mist(g.state === 'intro' ? [4350, 1300, 60][Math.max(0, g.shotN)] : s, g.state === 'intro' ? undefined : dt); // the mist lies a little below the car, all the way down; the dockyard stands in the real sea
     if (g.state === 'race') {
-      if (P.lap > this.lapSeen && P.lap < 3) { const n = (this.lapSeen = P.lap); if (n) { ui.pop(`第${'一二'[n - 1]}段 ${fmtTime(P.laps[n - 1] ?? 0)}`); ui.banner(...(flat ? [['第二段　煞車甩尾', '先煞車，再按空白鍵甩尾', 'wrath'], ['第三段　實戰', '正常賽道，兩種甩尾都用得到', 'ebb']] : dock ? [['第二段　貨櫃巷', '路窄，車會擠在一起', 'ebb'], ['第三段　船塢口', '開進船塢，再飛越斷橋', 'wrath']] : [['第二段　千迴', '連續彎一個接一個，看遠一點', 'ebb'], ['第三段　落谷', '髮夾連環，先煞車再甩尾', 'wrath']])[n - 1]); music.set(n === 1 ? 'lap2' : 'lap3'); } }
+      if (P.lap > this.lapSeen && P.lap < 3) { const n = (this.lapSeen = P.lap); if (n) { ui.pop(`第${'一二'[n - 1]}段 ${fmtTime(P.laps[n - 1] ?? 0)}`); ui.banner(...(nap ? SECTIONS : flat ? [['第二段　煞車甩尾', '先煞車，再按空白鍵甩尾', 'wrath'], ['第三段　實戰', '正常賽道，兩種甩尾都用得到', 'ebb']] : dock ? [['第二段　貨櫃巷', '路窄，車會擠在一起', 'ebb'], ['第三段　船塢口', '開進船塢，再飛越斷橋', 'wrath']] : [['第二段　千迴', '連續彎一個接一個，看遠一點', 'ebb'], ['第三段　落谷', '髮夾連環，先煞車再甩尾', 'wrath']])[n - 1]); music.set(n === 1 ? 'lap2' : 'lap3'); } }
       if (flat) { this.coach(P, ui, dt); if (s > p.start + 30 && s < p.start + 200) this.say('d1', '控制台', '青色的彎：油門踩住，入彎按空白鍵，不用煞車。', 4.2, 0.4); if (s > p.cuts[0] - 90 && s < p.cuts[0]) this.say('d2', '控制台', '橘色的彎：先煞車減速，再按住空白鍵。車子不會自己跟彎，點按方向鍵控制角度。', 5.2); if (s > p.cuts[1] - 60 && s < p.cuts[1] + 60) this.say('d3', '控制台', '這一段沒有提示牌。彎大用油門甩，彎急先煞車再甩，自己判斷。', 4.6); if (s > p.end - 300 && this.once('h4')) { ui.hint('最後直線，全力噴射', 2.4); music.set('finish'); } return void this.hum(s, p); }
+      if (nap) return void this.hum(s, p); // the dream speaks for itself: napplay.js
       if (dock) { this.yard(s, ui); if (s > p.end - 420 && this.once('h4')) { ui.hint('最後直線，全力噴射', 2.4); music.set('finish'); } return void this.hum(s, p); }
       if (s > p.start + 40 && s < p.start + 300) this.say('h1', '控制台', '髮夾彎先煞車減速，再按住空白鍵甩尾。車子不會自己跟彎，點按方向鍵控制角度。', 5.4, 0.8);
       if (s > 800 && this.once('h2')) ui.hint('髮夾彎：先煞車，再甩尾', 2.6);
@@ -96,7 +99,8 @@ const geo = new THREE.IcosahedronGeometry(0.7, 4), mat = new THREE.ShaderMateria
     this.hum(s, p);
   }
   yard(s, ui) { // one line for each kind of machine, before the first of it
-    const TELL = { belt: '輸送帶：綠色那一側加速，紅色那一側大量集氣', anchor: '擺錨：撞飛它，集氣 +20%', block: '滑動貨櫃：貼著它磨過去就會集氣', gate: '閘門：不用躲，撞開它', vent: '蒸氣井：壓到噴發會彈到空中，可以集氣', bridge: '斷橋：直直衝過去，不用煞車', press: '沖壓機：黃燈時從下面過會被壓扁，扁了跑更快', post: '升降柱：撞上去就會飛起來', shift: '橫向滾輪：會把車往旁邊帶，邊滑邊集氣', magnet: '磁力彈弓：亮藍光時靠近它，會把你甩出去', shot: '彈射軌：亮金光時走正中間，直接加速', wagon: '軌道車：撞飛它，集氣 +20%' };
+    const TELL = { belt: '輸送帶：綠色那一側加速，紅色那一側大量集氣', anchor: '擺錨：貼著閃過去，越近集氣越多，撞到會掉速', block: '滑動貨櫃：貼著它磨過去就會集氣', gate: '閘門：走開著的那邊，越貼近門片集氣越多', vent: '蒸氣井：壓到噴發會彈到空中，可以集氣', bridge: '斷橋：直直衝過去，不用煞車', press: '沖壓機：別撞放下來的；亮黃燈的會把你壓扁，扁了跑更快', post: '升降柱：缺口會左右移動，看準穿過去', shift: '橫向滾輪：會把車往旁邊帶，邊滑邊集氣', magnet: '磁力彈弓：亮藍光時靠近它，會把你甩出去', shot: '彈射軌：亮金光時走正中間，直接加速', wagon: '軌道車：搶在它前面或後面過，越近集氣越多' };
+    if (s > 940 && s < 1090 && this.once('h2')) ui.hint('髮夾彎：先煞車再甩尾，撞護欄會掉很多速度', 2.8);
     for (const w of WORKS) { const g = w.s - s; if (g > 150) break; if (g < 40 || !TELL[w.kind] || ui.hintT > 0.4) continue; if (this.once('m-' + w.kind)) { ui.hint(TELL[w.kind], 2.6); break; } }
   }
   hum(s, p) { this.g.audio.bed({ rain: 0, sea: p === pathD ? 0.5 : 0, wave: 0, siren: 0, tun: 0, crowd: smooth(170, 20, Math.min(Math.abs(s - p.start), Math.abs(s - p.end))) * (this.g.state === 'menu' ? 0 : 0.8) }); }

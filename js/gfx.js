@@ -6,7 +6,7 @@ export const U = {
   uTime: V(0), uFrame: V(0), uPx: V(0.002), // uPx: height of one pixel in clip space
   uSunDir: V(new THREE.Vector3(0.86, 0.14, -0.46).normalize()), uSunCol: V(new THREE.Color(6, 3, 1.4)),
   uZen: V(new THREE.Color(0.10, 0.17, 0.21)), uHor: V(new THREE.Color(0.33, 0.45, 0.49)), uHorSun: V(new THREE.Color(2.2, 0.9, 0.3)),
-  uCloudDark: V(new THREE.Color(0.055, 0.082, 0.098)), uCloudLit: V(new THREE.Color(1.6, 0.7, 0.3)), uCover: V(0.4),
+  uCloudDark: V(new THREE.Color(0.055, 0.082, 0.098)), uCloudLit: V(new THREE.Color(1.6, 0.7, 0.3)), uCover: V(0.4), uIce: V(1),
   uFogDen: V(0.0011), uHaze: V(0.00016), uFogGain: V(1), uSea: V(0),
   uFlash: V(0), uFlashDir: V(new THREE.Vector3(0, 0.3, -1)),
   uWet: V(1), uRain: V(1), uPower: V(1),

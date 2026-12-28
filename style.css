@@ -54,7 +54,7 @@ legend { font-size: 14px; color: rgba(241, 245, 239, .78); padding: 0 0 6px; }
 .seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; }
 .seg span { display: grid; place-items: center; min-height: 44px; font-size: 16px; font-weight: 700; background: rgba(241, 245, 239, .1); border-right: 1px solid rgba(3, 23, 28, .6); }
 .seg label:hover span { background: rgba(241, 245, 239, .2); }
-#where { display: grid; grid-template-columns: 1.45fr 1fr; gap: 12px; }
+#where { display: grid; grid-template-columns: max-content 1fr; gap: 12px; }
 #where .seg { grid-auto-columns: auto; }
 #where .seg span { font-size: 15px; padding: 0 4px; text-align: center; white-space: nowrap; }
 #levelHill p { min-height: 44px; display: grid; place-items: center; font-size: 15px; font-weight: 700; background: rgba(241, 245, 239, .1); color: var(--foam); }
@@ -111,6 +111,14 @@ body.film #hud { opacity: 0; }
 #mirror.off span { opacity: 0; }
 #behind { position: absolute; left: 50%; top: calc(100% + 3px); transform: translateX(-50%); font-size: 14px; font-weight: 700; white-space: nowrap; transition: opacity .2s; }
 #behind:not(:empty)::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: var(--c); }
+#ticket { position: absolute; right: var(--pad); top: calc(var(--pad) + 128px); width: clamp(180px, 27vh, 252px); color: #22302f; text-shadow: none; transition: opacity .15s; }
+#ticket.off { opacity: 0; }
+#ticket > * { display: block; margin: 0; padding: 0 12px 3px; background: #f4efdf; font-size: 14px; line-height: 1.35; }
+#ticket b { padding-top: 8px; padding-bottom: 6px; font: 400 21px/1.1 var(--show); color: #b3261c; border-top: 3px solid #b3261c; }
+#ticketPic { height: 0; padding: 0 0 calc(66.6% - 14px); border: solid #f4efdf; border-width: 0 10px; background: none; }
+#ticket #ticketPic { background: none; }
+#ticketWhat { padding-top: 7px; font-weight: 700; }
+#ticket p:last-child { padding-bottom: 9px; font-weight: 700; color: #b3261c; }
 #wave { position: absolute; top: calc(var(--mt) + var(--mh) + 25px); left: 50%; transform: translateX(-50%); display: grid; grid-template-columns: auto auto; justify-content: space-between; align-items: baseline; width: min(400px, 36vw); font-weight: 700; }
 #wave span { font-size: 16px; }
 #waveD { font: italic 900 46px/1 var(--num); color: var(--shell); font-variant-numeric: tabular-nums; }

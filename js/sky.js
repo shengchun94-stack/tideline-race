@@ -8,7 +8,7 @@ import { rng, clamp } from './util.js';
 // and the sky fades from one finished panorama to the next while the wind carries both along.
 const WIND = [0.030, 0.012];
 const BAKE = /* glsl */ `
-uniform vec4 uTile; uniform vec2 uWO; uniform float uEv, uSteps; float L0;
+uniform vec4 uTile; uniform vec2 uWO; uniform float uEv, uSteps, uIce; float L0;
 float N(vec2 p, float f){ return textureLod(uNoise, p * f, max(0., L0 + log2(f))).r; }
 float puff(vec2 p, float f){ return 1. - textureLod(uNoise, p * f, max(0., L0 + log2(f))).b; }
 float low(vec2 p, float t){ return N(p + uEv * 9., .017) * .43 + N(p + vec2(.40, -.25) * t + uEv * 5., .052) * .36; }
@@ -32,7 +32,7 @@ void main(){
     vec3 cl = uCloudLit * ph * sun * 1.85 + uCloudDark * (.34 + 1.25 * ao) + uHor * .42 * ao * ao + uHorSun * pow(sh, 4.) * .045 * (1. - t) * exp(-y * 5.);
     float a = 1. - exp(-dn * path); acc += T * a * cl; T *= 1. - a; }
   // thin ice cloud, far above, seen through the breaks
-  vec2 H = P0 * 1.9 + uWO * .6; float ci = smoothstep(.47, .80, textureLod(uNoise, vec2(H.x * .012 + H.y * .006, H.y * .036 - H.x * .018), max(0., L0 - 4.6)).r * .62 + N(H, .10) * .38), ca = ci * .46 * smoothstep(.04, .22, y);
+  vec2 H = P0 * 1.9 + uWO * .6; float ci = smoothstep(.47, .80, textureLod(uNoise, vec2(H.x * .012 + H.y * .006, H.y * .036 - H.x * .018), max(0., L0 - 4.6)).r * .62 + N(H, .10) * .38), ca = ci * .46 * uIce * smoothstep(.04, .22, y);
   acc += T * ca * (uCloudLit * (ph * .75 + .02) + uHor * .62); T *= 1. - ca;
   float f = smoothstep(-.005, .06, y) * .97; gl_FragColor = vec4(min(acc, vec3(30.)) * f, (1. - T) * f); }`;
 
