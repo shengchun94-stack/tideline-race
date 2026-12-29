@@ -82,6 +82,7 @@ legend { font-size: 14px; color: rgba(241, 245, 239, .78); padding: 0 0 6px; }
 #keys { display: flex; flex-wrap: wrap; gap: 6px 26px; font-size: 14px; }
 #keys div { display: flex; gap: 8px; }
 #keys dt { font-weight: 700; }
+#keys div:last-child { margin-left: auto; } /* the version of the game */
 #keys dd { color: rgba(241, 245, 239, .8); }
 
 /* race display */
@@ -204,7 +205,9 @@ dialog::backdrop { background: rgba(2, 18, 22, .62); }
 #duelCars input:checked + span { color: #fff; border-color: var(--coral); }
 #duelCars input:focus-visible + span { outline: 3px solid var(--lagoon); outline-offset: 3px; }
 #duel .seg input:disabled + span { cursor: default; } #duel .seg input:disabled:not(:checked) + span { opacity: .5; }
-#duelTip, #duelNote, #duelNear { font-size: 15px; color: rgba(241, 245, 239, .82); }
+#duelRoom .seg { grid-auto-flow: row; grid-template-columns: repeat(3, 1fr); gap: 1px 0; }
+#duelRank { margin-top: -6px; }
+#duelTip, #duelNote, #duelNear, #duelRank { font-size: 15px; color: rgba(241, 245, 239, .82); }
 #duelNote { color: #ffc9a6; }
 button:disabled { opacity: .5; cursor: default; }
 #resWish { font-weight: 700; color: var(--shell); }
@@ -235,15 +238,13 @@ button:disabled { opacity: .5; cursor: default; }
 #ranks li button { justify-self: end; min-height: 26px; padding: 0 10px; font-size: 13px; white-space: nowrap; }
 #ranks.old ol { max-height: 234px; } #ranks.old section[hidden] + section ol { max-height: 172px; }
 #ranks.old ol, #ranksVers dl { overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: rgba(241, 245, 239, .34) transparent; } /* half a row stays in view, so it shows that there is more */
-#ranks.old #ranksList li { grid-template-columns: 22px minmax(0, 1fr) 9px 32px 48px 84px 74px; }
-#ranks.old #ranksMine li { grid-template-columns: 22px 84px 9px 32px 48px minmax(0, 1fr); }
-#ranks.old #ranksMine .day { text-align: left; }
+#ranks.old #ranksMine li { grid-template-columns: 22px 78px 9px 32px minmax(0, 1fr) 74px; }
 #ranks.old #ranksCols li.none, #ranks.old #ranksCols li.head { grid-template-columns: 1fr; }
 #ranks.old #ranksCols li.head { font-size: 13px; font-weight: 500; color: var(--lagoon); }
 #ranks.old #ranksMe, #ranks.old #ranksPast { display: none; }
 #ranks.old #ranksNote, #ranks.old #ranksGo { margin-top: 8px; } #ranks.old #ranksGo { padding: 8px 14px; } #ranks.old section[hidden] + section #ranksNote:not([hidden]) { display: inline-block; margin-right: 16px; }
 #ranksVers dl { max-height: 135px; }
-#ranksVers dl div { display: grid; grid-template-columns: 112px 172px minmax(0, 1fr); gap: 0 14px; align-items: baseline; padding: 4px 0; border-top: 1px solid rgba(241, 245, 239, .16); font-size: 14px; line-height: 1.5; }
+#ranksVers dl div { display: grid; grid-template-columns: 62px 172px minmax(0, 1fr); gap: 0 14px; align-items: baseline; padding: 4px 0; border-top: 1px solid rgba(241, 245, 239, .16); font-size: 14px; line-height: 1.5; }
 #ranksVers dt { font-weight: 700; }
 #ranksVers dd { color: rgba(241, 245, 239, .82); font-variant-numeric: tabular-nums; }
 #ranksForm { display: grid; gap: 9px; padding-top: 14px; }
@@ -261,7 +262,7 @@ button:disabled { opacity: .5; cursor: default; }
 #resWorld button { min-height: 40px; color: var(--foam); }
 @media (max-height: 640px) { #ranks li { height: 26px; } #ranks .seg span { min-height: 32px; } #ranksForm { padding-top: 7px; gap: 6px; } #ranksForm button, #ranksWho { min-height: 38px; height: 38px; } #ranksNote { margin-top: 6px; font-size: 14px; } #ranks button { min-height: 38px; } #ranks li button { min-height: 22px; } }
 @media (max-height: 700px) { #ranks.old ol { max-height: 172px; } #ranks.old section[hidden] + section ol { max-height: 110px; } #ranksVers dl { max-height: 105px; } }
-@media (max-width: 760px) { #ranksVers dl div { grid-template-columns: 112px 1fr; } #ranksVers dd + dd { grid-column: 1 / -1; } #ranksCols { grid-template-columns: 1fr; gap: 14px; } #ranks { overflow: auto; } }
+@media (max-width: 760px) { #ranksVers dl div { grid-template-columns: 62px 1fr; } #ranksVers dd + dd { grid-column: 1 / -1; } #ranksCols { grid-template-columns: 1fr; gap: 14px; } #ranks { overflow: auto; } }
 #info { width: min(820px, 94vw); }
 #info [hidden] { display: none; }
 #info .seg { max-width: 300px; }

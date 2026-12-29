@@ -1,11 +1,11 @@
 // The ranking everyone shares: the ten fastest runs on each map, kept in a Cloud Firestore database that is read and written with plain web requests.
 // The database's own rules (firestore.rules) decide what is let in; nobody can change or delete a run from here.
-// A run is filed under its map and under the car with its numbers, so runs on earlier numbers stay in the database but never show in the ranking. They have a page of their own, which tells the version of each.
+// A run is filed under its map and under the car with its numbers, so runs on earlier numbers stay in the database but never show in the ranking. They have a page of their own: the boards as they stood when each version ended.
 // The version on Claude may not talk to other sites. It hands the player's runs to the public site in a link instead.
 import { WEB, fmtTime } from './util.js';
 import { MAPS, stamp } from './records.js';
 import { PERF } from './vehicle.js';
-import { CARS, ROADS, edition, retired } from './versions.js';
+import { VERSIONS, NOW, since, counted, retired } from './versions.js';
 import { spec } from './cars.js';
 
 export const TOP = 10, NAME = 12, SITE = 'https://shengchun94-stack.github.io/tideline-race/';
@@ -20,6 +20,7 @@ const el = (tag, text, cls) => { const e = document.createElement(tag); if (text
 const row = (cls, car) => { const li = el('li', undefined, cls); if (car) li.style.setProperty('--c', spec(car).paint); return li; }, quick = (a, b) => a.ms - b.ms || (a.at < b.at ? -1 : 1);
 const WHY = { refused: '資料庫沒有收下這筆成績。', busy: '今天的使用量滿了，明天再試。', offline: '連不上排行榜，請檢查網路後再試一次。' };
 const day = (at) => { const d = new Date(at), two = (n) => String(n).padStart(2, '0'); return !at || isNaN(d) ? '' : `${d.getFullYear()}/${two(d.getMonth() + 1)}/${two(d.getDate())}`; }; // the day it was entered, on the reader's calendar
+const period = (n) => { const a = day(since(n)), b = day(since(n + 1)); return n === NOW ? `${a} 起，目前` : a === b ? a : `${a}－${b}`; }; // when version n was in force
 export const tidy = (s) => [...String(s).normalize('NFC').replace(/[\p{C}\p{Zl}\p{Zp}]/gu, '').replace(/\s+/g, ' ').trim()].slice(0, NAME).join('').trim();
 const pack = (list) => { const b = new TextEncoder().encode(JSON.stringify(list)); let s = ''; for (const c of b) s += String.fromCharCode(c); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
 const unpack = (t) => JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(t.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0))));
@@ -36,7 +37,8 @@ export class Board {
     $('ranksMap').replaceChildren(...Object.entries({ ...EXTRA, ...BOARDS }).map(([id, name]) => { const l = el('label'), i = el('input'); Object.assign(i, { type: 'radio', name: 'ranksMap', value: id }); i.onchange = () => this.show(id); l.append(i, el('span', name)); return l; }));
     document.querySelectorAll('input[name=ranksPage]').forEach((i) => (i.onchange = () => { this.flip(i.value); this.show(this.map); }));
     $('openRanks').onclick = () => { G.sound(); this.open(G.opt.diff); }; $('ranksClose').onclick = () => d.close(); d.addEventListener('cancel', (e) => { if (this.must) e.preventDefault(); }); d.addEventListener('close', () => { if (this.must) { d.showModal(); $('ranksWho').focus(); } }); this.owed = []; $('resSend').onclick = () => { G.sound(); this.act?.(); }; $('ranksRename').onclick = () => this.choose(null, true);
-    $('ranksForm').onsubmit = (e) => { e.preventDefault(); this.send(); }; $('ranksNo').onclick = () => this.choose(null); $('ranksWho').value = G.saved.who || ''; $('ranksGo').hidden = WEB; $('ranksList').parentElement.hidden = !WEB;
+    $('ranksForm').onsubmit = (e) => { e.preventDefault(); this.send(); }; $('ranksNo').onclick = () => this.choose(null); $('ranksWho').value = G.saved.who || ''; $('ranksGo').hidden = WEB; $('ranksList').parentElement.hidden = !WEB; $('version').textContent = `第 ${NOW} 版`;
+    $('ranksVers').querySelector('dl').replaceChildren(...VERSIONS.map(([, what], i) => { const line = el('div'); line.append(el('dt', `第 ${i + 1} 版`), el('dd', period(i + 1)), el('dd', what)); return line; }).reverse());
     // the same name in the settings: kept when the field is left or the settings are closed, never emptied
     const who = $('setWho'), keep = () => { const n = tidy(who.value), old = G.saved.who || ''; if (n && n !== old) { G.saved.who = n; G.save(); this.named(`好，之後會用「${n}」。`); } else if (!n && old) this.named(`名字不能空白，維持「${old}」。`); else who.value = old; };
     who.onchange = keep; who.onkeydown = (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); who.blur(); } }; $('settings').addEventListener('close', keep);
@@ -47,13 +49,19 @@ export class Board {
     const had = this.lists.get(map); if (had && !fresh && performance.now() - had.t < 20000) return had.list;
     const list = (await Promise.all(Object.keys(PERF).map((car) => this.read(map, car, stamp(car, map))))).flat().sort(quick).slice(0, TOP); this.lists.set(map, { t: performance.now(), list }); return list;
   }
-  async old(map) { // the same on versions that are no longer in force: of each car the ten fastest on each
+  async every(map) { // every run there is on this map, also on the versions before: only all of them together tell which place one of them had at the time
     const had = this.olds.get(map); if (had && performance.now() - had.t < 60000) return had.list;
-    const list = (await Promise.all(retired(map, OPENED).map(([car, v]) => this.read(map, car, v)))).flat(); this.olds.set(map, { t: performance.now(), list }); return list;
+    const list = (await Promise.all(Object.keys(PERF).flatMap((car) => [stamp(car, map), ...retired(map, car, OPENED)].map((v) => this.read(map, car, v, true))))).flat(); this.olds.set(map, { t: performance.now(), list }); return list;
   }
-  async read(map, car, v) {
-    const got = await ask(`/scores/${map}:runQuery`, { structuredQuery: { from: [{ collectionId: `${car}-${v}` }], orderBy: [{ field: { fieldPath: 'ms' }, direction: 'ASCENDING' }], limit: TOP } });
-    return got.flatMap(({ document: q }) => (q ? [{ id: q.name.split('/').pop(), car, v, name: tidy(q.fields.name?.stringValue || '') || '無名', ms: Number(q.fields.ms?.integerValue), at: q.fields.at?.timestampValue || '' }] : [])).filter((r) => r.ms > 0 && !VOID.has(r.id));
+  async read(map, car, v, all) { // the ten fastest with this mark, or all of them: the database hands out ten at a time
+    const out = []; for (let from, i = 0; i < 50; i++) {
+      const got = (await ask(`/scores/${map}:runQuery`, { structuredQuery: { from: [{ collectionId: `${car}-${v}` }], orderBy: ['ms', '__name__'].map((fieldPath) => ({ field: { fieldPath }, direction: 'ASCENDING' })), ...(from && { startAt: { values: from, before: false } }), limit: TOP } })).flatMap((q) => q.document || []);
+      out.push(...got.map((q) => ({ id: q.name.split('/').pop(), car, v, name: tidy(q.fields.name?.stringValue || '') || '無名', ms: Number(q.fields.ms?.integerValue), at: q.fields.at?.timestampValue || '' }))); if (!all || got.length < TOP) break; const z = got.at(-1); from = [z.fields.ms, { referenceValue: z.name }];
+    } return out.filter((r) => r.ms > 0 && !VOID.has(r.id));
+  }
+  boards(map, runs) { // old runs as [version, runs], newest first: each run under the last version that counted it, n being its place when that version ended. For this `runs` has to hold everything that counted then, also what still counts today. n is 0 for a run that came in too late, or on numbers older than the list of versions
+    const R = runs.map((r) => { const [a, b] = counted(map, r.car, r.v); return { ...r, a, b, n: 0 }; }), out = new Map(); for (const r of R) { if (r.b === NOW) continue; const end = since(r.b + 1); if (r.b && r.at < end) r.n = 1 + R.filter((q) => q !== r && q.a <= r.b && q.b >= r.b && q.at < end && quick(q, r) < 0).length; if (!out.has(r.b)) out.set(r.b, []); out.get(r.b).push(r); }
+    return [...out].sort((x, y) => y[0] - x[0]).map(([v, L]) => [v, L.sort((x, y) => (x.n || 1e9) - (y.n || 1e9) || quick(x, y))]);
   }
   rank(list, run) { const at = list.findIndex((r) => r.id === run.id); return at >= 0 ? at + 1 : list.filter((r) => r.ms <= run.ms).length + 1; } // past TOP: not on the board
 
@@ -61,17 +69,19 @@ export class Board {
   async finish(run) {
     const G = this.G, turn = ++this.turn, box = $('resWorld'), here = () => turn === this.turn && ['results', 'menu'].includes(G.state), line = (text, button, act) => { if (turn !== this.turn) return; $('resPlace').textContent = text; $('resSend').textContent = button; $('resSend').hidden = !button; this.act = act; box.hidden = false; };
     box.hidden = true; if (!this.on || !run || !BOARDS[run.map]) return; const again = () => { line('正在連排行榜…', ''); this.finish(run); };
-    let n; try { n = this.rank(await this.top(run.map, true), run); } catch (e) { line(`${WHY[e.code] || WHY.offline}`, '再試一次', again); return; } if (n > TOP) { this.paid(run); return; }
-    if (tidy(G.saved.who || '')) { line(`全服第 ${n} 名！正在登榜…`, ''); try { n = (await this.submit(run, tidy(G.saved.who))).n; line(`已自動登榜！${G.saved.who} 是全服第 ${n} 名。`, '改登榜名字', () => { this.open(run.map); this.choose(null, true); }); } catch (e) { line(`${WHY[e.code] || WHY.offline}這筆還沒登榜。`, '再試一次', again); } return; }
-    line(`這個成績排得進全服第 ${n} 名！`, '輸入名字登榜', () => this.demand()); this.owe(run); let quiet = 0; while (quiet < 4 && here()) { await new Promise((f) => setTimeout(f, 150)); quiet = Object.keys(G.keys).some((k) => !k.startsWith('t_') && G.keys[k]) ? 0 : quiet + 1; } // not while a driving key is still held: it would type into the name
+    let n; try { n = this.rank(await this.top(run.map, true), run); } catch (e) { line(`${WHY[e.code] || WHY.offline}`, '再試一次', again); return; }
+    const who = tidy(G.saved.who || ''); if (n > TOP) { this.paid(run); if (!this.owed.length) return; } else if (!who) { line(`這個成績排得進全服第 ${n} 名！`, '輸入名字登榜', () => this.demand()); this.owe(run); }
+    else { line(`全服第 ${n} 名！正在登榜…`, ''); try { n = (await this.submit(run, who)).n; line(`已自動登榜！${who} 是全服第 ${n} 名。`, '改登榜名字', () => { this.open(run.map); this.choose(null, true); }); } catch (e) { this.owe(run); line(`${WHY[e.code] || WHY.offline}這筆還沒登榜。`, '再試一次', again); return; } }
+    if (who) { this.settle(); return; } let quiet = 0; while (quiet < 4 && here()) { await new Promise((f) => setTimeout(f, 150)); quiet = Object.keys(G.keys).some((k) => !k.startsWith('t_') && G.keys[k]) ? 0 : quiet + 1; } // not while a driving key is still held: it would type into the name
     if (here() && !document.querySelector('dialog[open]')) this.demand();
   }
   owe(run) { if (!this.owed.some((r) => r.id === run.id)) this.owed.push(run); } // a run that belongs on the board but is not there yet
+  shelve() { const d = $('ranks'); this.must = false; d.classList.remove('must'); if (d.open) d.close(); } // the next race starts: a name that is still missing is asked for after it
   paid(run) { this.owed = this.owed.filter((r) => r.id !== run.id); }
   async demand() { // no name yet: the form stays until there is one
     const G = this.G, free = () => ['results', 'menu'].includes(G.state) && !document.querySelector('dialog[open]'); let run;
     try { while ((run = this.owed.at(-1)) && this.rank(await this.top(run.map), run) > TOP) this.paid(run); } catch (e) { this.owed = []; return; } if (!run || !free()) return;
-    await this.open(run.map); const d = $('ranks'); if (!d.open) d.showModal(); if (this.page === 'old') { this.flip('now'); await this.show(run.map); } this.choose(run); this.must = true; d.classList.add('must');
+    await this.open(run.map); const d = $('ranks'); if (!['results', 'menu'].includes(G.state)) { this.shelve(); return; } if (!d.open) d.showModal(); if (this.page === 'old') { this.flip('now'); await this.show(run.map); } this.choose(run); this.must = true; d.classList.add('must');
   }
   async settle() { // sends in what else was driven before the name was given
     const name = tidy(this.G.saved.who || ''); if (!name) return; try { for (const r of [...this.owed]) { if (this.rank(await this.top(r.map, true), r) <= TOP) await this.submit(r, name); this.paid(r); } } catch (e) { this.owed = []; }
@@ -79,7 +89,7 @@ export class Board {
 
   open(map, run) { this.flip('now'); this.choose(null); $('ranks').showModal(); return this.show(map, run); }
   flip(page) { // the ranking of today, or the page of runs on earlier versions
-    this.page = page; const old = page === 'old'; $('ranks').classList.toggle('old', old); document.querySelectorAll('input[name=ranksPage]').forEach((i) => (i.checked = i.value === page)); $('ranksListHead').textContent = old ? '全服舊紀錄' : '前十名'; $('ranksMineHead').textContent = old ? '我的舊紀錄' : '我的前五快'; $('ranksVers').hidden = true;
+    this.page = page; const old = page === 'old'; $('ranks').classList.toggle('old', old); document.querySelectorAll('input[name=ranksPage]').forEach((i) => (i.checked = i.value === page)); $('ranksListHead').textContent = old ? '全服舊紀錄，數字是當時的名次' : `第 ${NOW} 版前十名`; $('ranksMineHead').textContent = old ? '我的舊紀錄，數字是當時自己的第幾快' : '我的前五快'; $('ranksVers').hidden = !old;
     document.querySelectorAll('input[name=ranksMap]').forEach((i) => (i.parentElement.hidden = !BOARDS[i.value] && !(old && this.G.runs.past(i.value))));
   }
   async show(map, run) {
@@ -89,23 +99,16 @@ export class Board {
     try { const list = await this.top(map); if (!there()) return; this.say(''); this.draw(list); if (run && this.rank(list, run) <= TOP && !this.sent(run)) this.choose(run); } catch (e) { if (there()) this.say(WHY[e.code] || WHY.offline); }
   }
   async showOld(map, there) { // runs on earlier versions are only for looking at: nothing here can be sent in, and nothing is ever deleted
-    const mine = this.G.runs.old(map), had = this.olds.get(map)?.list; if (!this.on || !BOARDS[map]) { this.drawOld(map, [], mine, BOARDS[map] ? '全服排行榜還沒開通。' : '這張圖沒有全服排行榜。'); if (!WEB) this.say('這裡是你自己的舊紀錄，全服的舊紀錄在公開版。'); return; }
-    this.drawOld(map, had || [], mine, '正在讀取舊紀錄…'); try { const list = await this.old(map); if (there()) this.drawOld(map, list, mine); } catch (e) { if (there()) this.drawOld(map, had || [], mine, WHY[e.code] || WHY.offline); }
+    const mine = [...this.G.runs.all.values()].filter((r) => r.map === map), had = this.olds.get(map)?.list; if (!this.on || !BOARDS[map]) { this.drawOld(map, [], mine, BOARDS[map] ? '全服排行榜還沒開通。' : '這張圖沒有全服排行榜。'); if (!WEB) this.say('這裡是你自己的舊紀錄，全服的舊紀錄在公開版。'); return; }
+    this.drawOld(map, had || [], mine, '正在讀取舊紀錄…'); try { const list = await this.every(map); if (there()) this.drawOld(map, list, mine); } catch (e) { if (there()) this.drawOld(map, had || [], mine, WHY[e.code] || WHY.offline); }
   }
   sent(run) { return !!this.G.saved.sent[run.id]; }
   say(t) { $('ranksNote').textContent = t; $('ranksNote').hidden = !t; }
 
-  drawOld(map, list, mine, none = '這張圖還沒有舊紀錄。') {
-    const roads = ROADS[map], met = new Map(), meet = (who, k) => met.set(who, (met.get(who) || new Set()).add(k));
-    const fill = (box, runs, none, cells) => { const out = [], own = box.id === 'ranksList'; let road = -1, n = 0;
-      for (const r of runs.map((r) => ({ ...r, e: edition(map, r.car, r.v) })).sort((a, b) => (roads ? b.e.road - a.e.road : 0) || quick(a, b))) {
-        if (roads && r.e.road !== road) { road = r.e.road; n = 0; meet('', road); out.push(el('li', road ? `第 ${road} 版賽道${road === roads.length ? '（目前）' : ''}` : '更早的賽道', 'head')); } if (r.e.car !== CARS[r.car].length) meet(r.car, r.e.car);
-        const li = row(own && (this.sent(r) || this.G.runs.all.has(r.id)) ? 'new' : '', r.car); li.append(el('b', ++n), ...cells(r, [el('i'), el('small', spec(r.car).name), el('small', r.e.car ? `第 ${r.e.car} 版` : '更早')], el('time', fmtTime(r.ms / 1000)), el('small', day(r.at), 'day'))); out.push(li); }
-      box.replaceChildren(...(out.length ? out : [el('li', none, 'none')])); };
-    fill($('ranksList'), list, none, (r, car, time, at) => [el('span', r.name, 'who'), ...car, time, at]); fill($('ranksMine'), mine, '這張圖還沒有舊紀錄。', (r, car, time, at) => [time, ...car, at]);
-    // what the versions met above were like, each next to the one in force
-    const lines = [...met].sort(([a], [b]) => Object.keys(CARS).indexOf(a) - Object.keys(CARS).indexOf(b)).flatMap(([car, got]) => { const L = car ? CARS[car] : roads, name = car ? spec(car).name : MAPS[map]; return [...got.add(L.length)].sort((a, b) => a - b).map((k) => { const q = L[k - 1], end = L[k], line = el('div'); line.append(el('dt', q ? `${name}　第 ${k} 版` : `${name}　更早`), el('dd', !q ? '' : !end ? `${day(q[1])} 起，目前` : day(q[1]) === day(end[1]) ? day(q[1]) : `${day(q[1])}－${day(end[1])}`), el('dd', q ? q[2] : '沒有留下當時的數據')); return line; }); });
-    $('ranksVers').querySelector('dl').replaceChildren(...lines); $('ranksVers').hidden = !lines.length;
+  drawOld(map, all, mine, none = '這張圖還沒有舊紀錄。') {
+    const world = this.boards(map, all), place = new Map(world.flatMap(([, L]) => L.map((r) => [r.id, r.n]))), car = (r) => [el('i'), el('small', spec(r.car).name)], time = (r) => el('time', fmtTime(r.ms / 1000)), at = (r) => el('small', day(r.at), 'day');
+    const fill = (box, groups, none, cells) => box.replaceChildren(...(groups.length ? groups.flatMap(([v, L]) => [el('li', v ? `第 ${v} 版結束時　${day(since(v + 1))}` : '更早的版本', 'head'), ...L.map((r) => { const li = row(box.id === 'ranksList' && (this.sent(r) || this.G.runs.all.has(r.id)) ? 'new' : '', r.car); li.append(el('b', r.n || '－'), ...cells(r)); return li; })]) : [el('li', none, 'none')]));
+    fill($('ranksList'), world, none, (r) => [el('span', r.name, 'who'), ...car(r), time(r), at(r)]); fill($('ranksMine'), this.boards(map, mine), '這張圖還沒有舊紀錄。', (r) => [time(r), ...car(r), el('em', place.get(r.id) ? `全服第 ${place.get(r.id)} 名` : ''), at(r)]);
   }
 
   draw(list, wait) {

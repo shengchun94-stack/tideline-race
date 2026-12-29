@@ -6,10 +6,11 @@ import { RIDES, pose } from './dream.js';
 import { Car, PERF } from './vehicle.js';
 import { spec, CarBody } from './cars.js';
 import { tidy } from './board.js';
+import { NOW } from './versions.js';
 import { clamp, damp, lerp, wrapAngle, WEB } from './util.js';
 
-const $ = (id) => document.getElementById(id), VER = 5, SEATS = 6, LEAD = 5600, FIELDS = 16, A = Math.abs;
-export const COURSES = { normal: '潮港環線', pass: '霧鳴嶺', drill: '白鹽灘', dock: '鏽錨灣', nap: '再睡五分鐘' };
+const $ = (id) => document.getElementById(id), VER = 6000 + NOW /* the way the machines talk to each other, and the version of the game: both have to be the same */, SEATS = 6, LEAD = 5600, FIELDS = 16, A = Math.abs;
+export const COURSES = { normal: '潮港環線－外海', hard: '潮港環線－暴風圈', pass: '霧鳴嶺', drill: '白鹽灘', dock: '鏽錨灣', nap: '再睡五分鐘' };
 const SUITS = [['#b3202a', '#f3e9d8', '#ff7d70'], ['#e0a012', '#14222a', '#ffd36b'], ['#1f7a4d', '#f1f5ef', '#5fd09a'], ['#dfe3e0', '#c2321f', '#e9efec'], ['#6a3fb0', '#f0d9ff', '#c39bff'], ['#e2601c', '#101a1e', '#ffa45c']]; // by seat: paint, trim, colour on the map
 const now = () => performance.now(), num = (v) => typeof v === 'number' && Number.isFinite(v), r2 = (v) => Math.round(v * 100) / 100, r3 = (v) => Math.round(v * 1000) / 1000;
 const swap = (list, i, v) => list.map((q, k) => (k === i ? v : q)), wait = (ms) => new Promise((f) => setTimeout(f, ms));
@@ -43,10 +44,11 @@ export class Duel {
   async join(code) {
     if (!/^\d{4}$/.test(code)) { this.busy('', '房號是 4 個數字。'); return; } this.busy('正在加入…'); try {
       const api = await this.link(), room = await api.join(api.host ? code : `tl-${code}`); let host = null; for (let i = 0; i < 75 && !host; i++) { await wait(200); if (i === 25) this.busy('還在找房主…'); if (i >= 25) { const open = this.codes(); if (open.length && !open.includes(code) && room.peers().length < 2) break; } host = room.peers().find((p) => !p.sameTab && p.presence?.h === 1); }
-      if (!host) { const bad = this.why(code, room); await room.leave(); this.busy('', bad); return; } if (host.presence.ver !== VER) { await room.leave(); this.busy('', '你和房主的遊戲版本不同。請兩邊都重新整理頁面。'); return; }
+      if (!host) { const bad = this.why(code, room); await room.leave(); this.busy('', bad); return; } if (host.presence.ver !== VER) { await room.leave(); this.busy('', this.differs(host.presence.ver)); return; }
       this.enter(room, code, false, host.peer); let full = 0; for (let i = 0; i < 75 && this.room === room && !this.seat && full < 20; i++) { await wait(200); const vs = room.peers().find((p) => p.peer === host.peer)?.presence?.vs; full = Array.isArray(vs) && this.me && !vs.includes(null) && !vs.includes(this.me) ? full + 1 : 0; } if (this.room === room && !this.seat) { this.leave(); this.busy('', full ? `這個房間已經滿了（最多 ${SEATS} 人）。` : QUIET); }
     } catch (e) { this.fault(e); }
   }
+  differs(ver) { const v = num(ver) && ver > 1000 ? ver % 1000 : 0; return v === NOW ? '你和房主的遊戲版本不同。請兩邊都重新整理頁面。' : v > NOW ? `房主的遊戲是第 ${v} 版，你的是第 ${NOW} 版。請你重新整理頁面，再加入一次。` : `房主的遊戲${v ? `是第 ${v} 版` : '版本比較舊'}，你的是第 ${NOW} 版。請房主重新整理頁面，再開一次房間。`; }
   // Everybody who has the panel open can see each other before any room is chosen: that tells a wrong number from a missing connection.
   others() { return (this.api?.peers?.() || []).filter((p) => !p.sameTab && p.kind === 'viewer'); }
   codes() { return [...new Set(this.others().map((p) => p.presence?.rm).filter((c) => typeof c === 'string' && /^\d{4}$/.test(c)))].slice(0, 4); }
@@ -113,7 +115,7 @@ export class Duel {
   ready(F) { return F.ok && F.syn && F.ph !== 'race' && this.live(F); }
   start(n, at, grid) {
     const crew = grid.map((q) => (q === this.seat ? null : this.list.find((F) => F.seat === q))).filter((F) => F !== undefined), ids = crew.map((F) => (F ? F.id : this.me)); Object.assign(this, { n, ph: 'race', ok: false, fin: null, quit: 0, race: { n, ids, seats: new Map(crew.map((F, i) => [ids[i], F ? F.seat : this.seat])), fin: new Map(), out: new Map(), over: false } });
-    if (this.lock && this.lock !== this.g.opt.car) this.g.pickCar(this.lock); $('duel').close(); if ($('ranks').open) $('ranks').close(); this.g.duelBegin(this.map, crew, at); this.say();
+    if (this.lock && this.lock !== this.g.opt.car) this.g.pickCar(this.lock); $('duel').close(); this.g.board.shelve(); this.g.duelBegin(this.map, crew, at); this.say();
   }
   watch() { // many times a second: has anybody gone quiet?
     if (!this.room) return; if (document.hidden) this.hear({ peers: this.room.peers() }); if (!this.room) return; this.post(); const t = now(), calm = this.ph === 'lobby';
@@ -157,9 +159,9 @@ export class Duel {
 
   // -- the panel ---------------------------------------------------------------
   bind() {
-    const d = $('duel'), g = this.g; if (WEB) $('duelHow').textContent = `不用登入，最多 ${SEATS} 人。一個人按「開房間」，其他人輸入房號。`; $('openDuel').onclick = () => { g.sound(); g.audio.tick(); this.open(); }; $('duelNew').onclick = () => { g.audio.pick(); this.create(); }; $('duelForm').onsubmit = (e) => { e.preventDefault(); g.audio.pick(); this.join($('duelCode').value.trim()); }; $('duelClose').onclick = () => d.close();
+    const d = $('duel'), g = this.g; if (WEB) $('duelHow').textContent = `不用登入，最多 ${SEATS} 人。一個人按「開房間」，其他人輸入房號。`; $('duelRank').textContent = WEB ? '成績會列入紀錄和全服排行榜。外海沒有全服榜，只列入自己的紀錄。' : '成績會列入你的紀錄。'; $('openDuel').onclick = () => { g.sound(); g.audio.tick(); this.open(); }; $('duelNew').onclick = () => { g.audio.pick(); this.create(); }; $('duelForm').onsubmit = (e) => { e.preventDefault(); g.audio.pick(); this.join($('duelCode').value.trim()); }; $('duelClose').onclick = () => d.close();
     $('duelOut').onclick = () => { this.leave(); d.close(); }; $('duelOk').onclick = () => { g.audio.pick(); this.ok = !this.ok; this.lock = this.ok ? g.opt.car : ''; this.note(''); this.say(); this.match(); if (this.ph === 'lobby') this.draw(); }; $('duelForce').onclick = () => { g.audio.pick(); this.match(true); };
-    d.addEventListener('cancel', (e) => { if (this.on || this.wip) e.preventDefault(); }); d.addEventListener('close', () => { if (g.state === 'menu') $('go').focus({ preventScroll: true }); }); $('duelCode').oninput = (e) => { e.target.value = e.target.value.replace(/[０-９]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 65248)).replace(/\D/g, '').slice(0, 4); };
+    d.addEventListener('cancel', (e) => { if (this.on || this.wip) e.preventDefault(); }); d.addEventListener('close', () => { if (g.state !== 'menu') return; $('go').focus({ preventScroll: true }); g.board.arrive(); }); $('duelCode').oninput = (e) => { e.target.value = e.target.value.replace(/[０-９]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 65248)).replace(/\D/g, '').slice(0, 4); };
     const box = $('duelCars'); for (const id of Object.keys(PERF)) { const l = document.createElement('label'), i = document.createElement('input'), s = document.createElement('span'), c = document.createElement('i'); i.type = 'radio'; i.name = 'duelCar'; i.value = id; c.style.setProperty('--c', spec(id).paint); s.append(spec(id).name, c); l.append(i, s); box.append(l); i.onchange = () => { g.audio.pick(); g.pickCar(id); document.querySelectorAll('input[name=car]').forEach((q) => (q.checked = q.value === id)); this.ok = false; this.lock = ''; this.say(); this.draw(); }; }
     document.querySelectorAll('input[name=duelMap]').forEach((i) => (i.onchange = () => { g.audio.tick(); this.map = i.value; this.ok = false; this.lock = ''; this.say(); this.draw(); }));
     addEventListener('pagehide', () => { if (this.room) this.room.leave().catch(() => {}); });
