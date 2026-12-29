@@ -55,7 +55,7 @@ function resample(raw, closed) {
   return out;
 }
 
-const FAST = 1.3;
+const FAST = 1.5, LATE = 45; // the rivals on the one-way roads: how much more speed they carry into a tight bend than the plain line allows, and how hard they brake for it (m/s²)
 export class Path {
   constructor(pts, name, o = {}) { // open: a road from here to there instead of a circuit. soft: how far the curvature is smoothed, room: what the racing line keeps from the edge
     this.name = name; this.open = !!o.open; const soft = o.soft || 12;
@@ -113,7 +113,7 @@ export class Path {
       const k = Math.abs(t) / (5 * STEP);
       v[i] = Math.min(95, Math.sqrt(33 / Math.max(k, 1e-4)));
     }
-    if (this.open) { const f = (this.vfast = new Float32Array(n)); for (let i = 0; i < n; i++) { let k = 0; for (let j = -6; j <= 6; j += 2) k = Math.max(k, Math.abs(this.k[at(i + j)])); f[i] = Math.min(95, v[i] * (1 + (FAST - 1) * smooth(1 / 60, 1 / 34, k))); } for (let p = 0; p < 2; p++) for (let i = n - 2; i >= 0; i--) f[i] = Math.min(f[i], Math.sqrt(f[i + 1] * f[i + 1] + 2 * 20 * STEP)); } // the same road for a driver who takes its tight bends in a braked slide
+    if (this.open) { const f = (this.vfast = new Float32Array(n)); for (let i = 0; i < n; i++) { let k = 0; for (let j = -6; j <= 6; j += 2) k = Math.max(k, Math.abs(this.k[at(i + j)])); f[i] = Math.min(95, v[i] * (1 + (FAST - 1) * smooth(1 / 60, 1 / 34, k))); } for (let p = 0; p < 2; p++) for (let i = n - 2; i >= 0; i--) f[i] = Math.min(f[i], Math.sqrt(f[i + 1] * f[i + 1] + 2 * LATE * STEP)); } // the same road for a driver who takes its tight bends in a braked slide
     for (let p = 0; p < 2; p++) for (let i = n - 1; i >= 0; i--) { const j = at(i + 1); v[i] = Math.min(v[i], Math.sqrt(v[j] * v[j] + 2 * 20 * STEP)); }
   }
 

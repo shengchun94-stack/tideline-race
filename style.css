@@ -267,7 +267,7 @@ button:disabled { opacity: .5; cursor: default; }
 #info .seg { max-width: 300px; }
 #info .seg span { min-height: 36px; }
 #infoData { width: 100%; border-collapse: collapse; font-size: 14px; }
-#infoData th, #infoData td { padding: 0 8px; height: 25px; text-align: right; font-weight: 500; white-space: nowrap; }
+#infoData th, #infoData td { padding: 0 8px; height: 23px; text-align: right; font-weight: 500; white-space: nowrap; }
 #infoData th:first-child { padding-left: 0; text-align: left; }
 #infoData small { margin-left: 6px; font-size: 12px; color: rgba(241, 245, 239, .7); }
 #infoData tr:first-child th { height: 30px; font: 400 20px/1 var(--show); }
@@ -276,7 +276,10 @@ button:disabled { opacity: .5; cursor: default; }
 #infoData .mine { background: rgba(241, 245, 239, .1); }
 #infoData .top { color: var(--lagoon); }
 #infoTable .note { margin-top: 10px; font-size: 13px; }
-@media (max-height: 600px) { #info#info { padding: 12px 26px 14px; } #infoData#infoData tr > * { height: 19px; } #infoTable .note { margin-top: 5px; } #info .seg span { min-height: 30px; } #info button.main { min-height: 40px; } }
+@media (max-height: 740px) { #info { padding: 20px 28px 22px; } #info[open] { gap: 12px; } }
+@media (max-height: 700px) { #info#info { padding: 14px 26px 16px; } #info[open] { gap: 8px; } #info h1 { font-size: 30px; } #infoData#infoData tr > * { height: 20px; } #infoData#infoData td { font-size: 16px; } #infoTable .note { margin-top: 6px; } #info .seg span { min-height: 32px; } }
+@media (max-height: 640px) { #infoData#infoData tr > * { height: 18.5px; } #info button.main { min-height: 42px; } }
+@media (max-height: 600px) { #info#info { padding: 12px 26px 14px; } #infoData#infoData tr > * { height: 16.5px; } #infoTable .note { margin-top: 5px; } #info .seg span { min-height: 30px; } #info button.main { min-height: 40px; } }
 #info dl { display: grid; }
 #info dl div { display: grid; grid-template-columns: 108px 1fr; align-items: baseline; padding: 6px 0; border-top: 1px solid rgba(241, 245, 239, .18); }
 #info dt { font: 400 22px/1 var(--show); }
@@ -302,7 +305,7 @@ dialog h1, #fatal h1 { font: 400 40px/1.05 var(--show); }
 }
 @media (max-height: 740px) { #results { padding: 20px 26px 22px; gap: 11px; } #results h1 { font-size: 46px; } #results td { padding: 5px 8px 5px 0; } }
 @media (max-height: 660px) { #results { padding: 14px 24px 16px; gap: 7px; } #results h1 { font-size: 34px; } #results th { padding: 0 8px 3px 0; } #results td { padding: 3px 8px 3px 0; } #results button { min-height: 42px; } #resLaps { font-size: 14px; } #resTop p { padding-bottom: 4px; } #resTop li { padding: 5px 8px 4px; gap: 3px; } }
-@media (max-height: 640px) { #infoData th, #infoData td { height: 21px; } #infoData td { font-size: 16px; } #info dl div { padding: 2px 0; } #info dd { font-size: 14px; line-height: 1.35; } dialog { padding: 18px 28px 20px; } dialog[open] { gap: 7px; } dialog h1 { font-size: 30px; } .range, .check { min-height: 38px; } }
+@media (max-height: 640px) { #info dl div { padding: 2px 0; } #info dd { font-size: 14px; line-height: 1.35; } dialog { padding: 18px 28px 20px; } dialog[open] { gap: 7px; } dialog h1 { font-size: 30px; } .range, .check { min-height: 38px; } }
 @media (max-height: 660px) { #menu header { display: flex; align-items: center; gap: 22px; } #title { width: min(250px, 30vw); } #curve { max-width: 300px; } #carInfo { min-height: 132px; } .seg span { min-height: 38px; } #best { display: none; } }
 @media (max-height: 560px) { #menu header p, #keys, #curve { display: none; } #carInfo { min-height: 84px; } }
 @media (max-width: 880px) { #sub { max-width: 90vw; bottom: calc(var(--pad) + 116px); } }

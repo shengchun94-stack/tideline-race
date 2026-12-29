@@ -1,9 +1,13 @@
 // Every set of numbers a car has had since runs are kept, and every time the road of a map was laid anew, oldest first. The last line is the one in force.
 // One line: the mark it leaves in a run's fingerprint (stamp in records.js), since when it was live, and what it was like. The ranking's page of old runs tells from this which version a run was driven on.
-// Change PERF, SPENT or WAKES in vehicle.js, or LAID in records.js, and a line has to be added here: tools/check.mjs stops the public site from being built without it.
+// Change PERF, SPENT, WAKES or LAW in vehicle.js, or LAID in records.js, and a line has to be added here: tools/check.mjs stops the public site from being built without it.
 const FROM = '2026-12-25T12:05:31Z'; // runs are kept since then
+const SLIDE = '2026-12-29T15:12:00Z', FIXED = '甩尾和煞甩的半徑固定，不受車速影響；甩尾時撞護欄只掉速'; // LAW 2 in vehicle.js: a change for all cars at once
 export const CARS = {
-  fin: [['130o15n', FROM, '數據一直沒有改過']],
+  fin: [
+    ['130o15n', FROM, '最初的數據'],
+    ['epl0n9', SLIDE, FIXED],
+  ],
   tide: [
     ['old', FROM, '每秒自動集氣 0.8% 到 3%，甩尾集氣 0.88 倍，甩尾掉速 100%'],
     ['pwo5hv', '2026-12-25T16:12:31Z', '每秒自動集氣 15%，甩尾集氣 0.44 倍，甩尾掉速 100%'],
@@ -12,20 +16,24 @@ export const CARS = {
     ['1egl0cy', '2026-12-26T01:45:14Z', '每秒自動集氣 5%，甩尾集氣 0.44 倍，甩尾掉速 130%'],
     ['1s367dc', '2026-12-26T02:21:39Z', '每秒自動集氣 7%，甩尾集氣 0.44 倍，甩尾掉速 130%'],
     ['3pt0hc', '2026-12-27T04:59:54Z', '每秒自動集氣 5%，甩尾集氣 0.75 倍，甩尾掉速 130%'],
+    ['1xwcvou', SLIDE, FIXED],
   ],
   crest: [
     ['1a9cpid', FROM, '甩尾掉速 100%'],
     ['130wwo2', '2026-12-26T01:29:19Z', '甩尾掉速 40%，時速降到 200 就不再掉'],
     ['1lpt9d0', '2026-12-26T01:45:14Z', '甩尾掉速 20%，時速降到 200 就不再掉'],
+    ['1qiks56', SLIDE, FIXED],
   ],
   squall: [
     ['old', FROM, '起步推力 133，極速加成 112，持續 5.4 秒'],
     ['midois', '2026-12-25T13:52:49Z', '起步推力 1000，極速加成 200，持續 4 秒'],
+    ['8bxyyi', SLIDE, FIXED],
   ],
   rally: [
     ['old', FROM, '覺醒後集氣 1.62 倍，0 到 200 要 2.7 秒，過彎時速 207'],
     ['19cye4', '2026-12-25T15:39:19Z', '覺醒後集氣 1.62 倍，0 到 200 要 2.3 秒，過彎時速 217'],
     ['d4zueb', '2026-12-26T15:30:17Z', '覺醒後集氣 1.80 倍，0 到 200 要 2.0 秒，過彎時速 217'],
+    ['uwolml', SLIDE, FIXED],
   ],
 };
 export const ROADS = { // maps that are not listed still have their first road

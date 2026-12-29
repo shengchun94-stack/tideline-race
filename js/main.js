@@ -39,8 +39,8 @@ import { clamp, lerp, damp, smooth, wrapAngle, fmtTime } from './util.js';
 
 const $ = (id) => document.getElementById(id), V3 = (x, y, z) => new THREE.Vector3(x, y, z);
 const RIVALS = [
-  { name: '沈放', id: 'tide', paint: '#161c1f', accent: '#ff5a2a', number: '13', color: '#ff9a5a', skill: 0.965, mood: 1, lane: 0.45, pure: { easy: 1.04, normal: 1.15, hard: 1.22, pass: 1.16, drill: 1.0, dock: 1.08, nap: 1.06, day: 0.1, wit: 1, need: 0.17, tag: '頂尖' } },
-  { name: '葉汐', id: 'crest', paint: '#c99412', accent: '#0d2329', number: '52', color: '#f2c94c', skill: 0.945, mood: 0.4, lane: -0.7, pure: { easy: 0.94, normal: 1.2, hard: 1.28, pass: 1.0, drill: 0.92, dock: 0.96, nap: 0.96, day: 0.1, wit: 1, need: 0.17, tag: '頂尖' } },
+  { name: '沈放', id: 'tide', paint: '#161c1f', accent: '#ff5a2a', number: '13', color: '#ff9a5a', skill: 0.965, mood: 1, lane: 0.45, pure: { easy: 1.02, normal: 1.15, hard: 1.22, pass: 1.15, drill: 1.02, dock: 1.08, nap: 1.0, day: 0.1, wit: 1, need: 0.17, tag: '頂尖' } },
+  { name: '葉汐', id: 'crest', paint: '#c99412', accent: '#0d2329', number: '52', color: '#f2c94c', skill: 0.945, mood: 0.4, lane: -0.7, pure: { easy: 0.925, normal: 1.2, hard: 1.28, pass: 1.0, drill: 0.95, dock: 1.0, nap: 0.97, day: 0.1, wit: 1, need: 0.17, tag: '頂尖' } },
   { name: '石敢', id: 'squall', paint: '#651628', accent: '#f0d9c4', number: '24', color: '#e0607c', skill: 0.925, mood: 0.9, lane: 0.9 },
   { name: '方晴', id: 'fin', paint: '#1f6b4a', accent: '#f1f5ef', number: '66', color: '#5fd09a', skill: 0.915, mood: 0.2, lane: -0.2 },
   { name: '魏海生', id: 'rally', paint: '#aebabd', accent: '#123f50', number: '01', color: '#d5dfe0', skill: 0.905, mood: 0.6, lane: -1 },
@@ -287,7 +287,7 @@ class Game {
     for (const c of cars) if (!c.out) c.pose(dt); if (state !== 'menu') this.react(P, dt); for (const c of cars) if (c !== P && !c.out && c.evs.includes('wake')) { c.surge = 1; ui.pop(`${c.name} 覺醒了`); }
     if (this.dock.g.visible) this.machines(dt); if (this.nap.g.visible) this.dreaming(dt);
     D.update(dt, real); D.finale(real);
-    rig.room = this.diff === 'dock' ? indoors : null; rig.update(P, dt, { back: this.back && this.state === 'race', real, rumble: D.quake * 0.42 }); this.look(dt, real);
+    rig.room = this.diff === 'dock' || this.diff === 'pass' ? indoors : null; rig.update(P, dt, { back: this.back && this.state === 'race', real, rumble: D.quake * 0.42 }); this.look(dt, real);
     const cp = this.cam.position; cars.forEach((c, i) => { const g = c.body.group; if (c.out) { g.visible = false; this.wheels.set(i, c.body.S, this._z || (this._z = new THREE.Matrix4().makeScale(0, 0, 0)), 0, 0, c.comp); this.hide(i); return; } g.visible = !c.gone; g.matrix.copy(c.m); g.matrixWorldNeedsUpdate = true; c.hot = damp(c.hot || 0, c.input.brake > 0.1 && c.v > 16 ? 1 : 0, c.input.brake > 0.1 ? 1.6 : 0.7, dt); this.wheels.set(i, c.body.S, c.m, c.spin, c.st * 0.42 - c.beta * 0.7 * (c.dr ? 1 : 0), c.comp, c.v, c.hot); this.shade(c, dt, real); if (i) this.ghost(i, c, real); fx.car(i, c, dt, Math.hypot(c.x - cp.x, c.z - cp.z), this.cam); }); this.wheels.flush(cp, cars);
     const s = this.sun; P.warp ? s.target.position.copy(P.pos) : s.target.position.set(P.x, P.y, P.z); s.position.copy(s.target.position).addScaledVector(U.uSunDir.value, 130); s.target.updateMatrixWorld(); this.sky.update(dt, this.cam);
     this.show.update(this, dt, real); fx.pool.u.uCar.value.set(P.x, P.y + 0.7, P.z); fx.update(dt, rig.vel, cur.uRain * (1 - D.tun) * (1 - D.hull * 0.85)); if (state !== 'menu') audio.drive(P, cars, this.cam, D.fail ? 0.3 : state === 'intro' ? 0.55 : this.state === 'results' ? 0.35 : 1); else audio.quiet(); this.music.update();

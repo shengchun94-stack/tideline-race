@@ -144,11 +144,11 @@ export function witness(c, a, b, t) {
     if (w.kind === 'wagon' && A(d - wagonAt(w, t)) < w.hd + 1) { derail(w, t, v, 0, course(w, t)); hit = w; } } return hit;
 }
 
-// In the narrow lanes the containers stand close: keeps the lens between them while the view swings round in a hairpin. p: where the lens would be.
+// Keeps the lens on the road while the view swings round in a hairpin: behind the rail stand the arrow signs, and in the narrow lanes the containers. p: where the lens would be.
 const nq = {};
 export function indoors(c, p) {
-  const P = pathD, [a, b] = P.cuts; if (c.s < a || c.s > b) return; let m = 1e9, at = c.s; for (let s = c.s - 12; s <= c.s + 6; s += 2) { P.at(s, 0, nq); const d = (p.x - nq.x) ** 2 + (p.z - nq.z) ** 2; if (d < m) { m = d; at = s; } }
-  for (let i = 0; i < 2; i++) { P.at(at, 0, nq); at += clamp((p.x - nq.x) * nq.tx + (p.z - nq.z) * nq.tz, -2, 2); } P.at(at, 0, nq); const d = (p.x - nq.x) * nq.rx + (p.z - nq.z) * nq.rz, o = A(d) - P.sample(P.hw, at) - 0.7; if (o > 0) { p.x -= Math.sign(d) * o * nq.rx; p.z -= Math.sign(d) * o * nq.rz; }
+  const P = c.path; if (!P.open) return; const lane = P === pathD && c.s > P.cuts[0] && c.s < P.cuts[1]; let m = 1e9, at = c.s; for (let s = c.s - 12; s <= c.s + 6; s += 2) { P.at(s, 0, nq); const d = (p.x - nq.x) ** 2 + (p.z - nq.z) ** 2; if (d < m) { m = d; at = s; } }
+  for (let i = 0; i < 2; i++) { P.at(at, 0, nq); at += clamp((p.x - nq.x) * nq.tx + (p.z - nq.z) * nq.tz, -2, 2); } P.at(at, 0, nq); const d = (p.x - nq.x) * nq.rx + (p.z - nq.z) * nq.rz, o = A(d) - P.sample(P.hw, at) - (lane ? 0.7 : 0.2); if (o > 0) { p.x -= Math.sign(d) * o * nq.rx; p.z -= Math.sign(d) * o * nq.rz; }
 }
 
 // ---- how a driver reads them --------------------------------------------------

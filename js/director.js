@@ -87,13 +87,13 @@ const geo = new THREE.IcosahedronGeometry(0.7, 4), mat = new THREE.ShaderMateria
     this.applyLook(dt); this.tun = this.hull = this.quake = 0; g.ts = 1; g.sun.intensity = cur.sunI; U.uPower.value = 1; U.uAlarm.value = 0; if (!dock && !nap) U.uSea.value = damp(U.uSea.value, P.y - 40, 0.7, dt); if (!dock && !flat && !nap) g.hill.mist(g.state === 'intro' ? [4350, 1300, 60][Math.max(0, g.shotN)] : s, g.state === 'intro' ? undefined : dt); // the mist lies a little below the car, all the way down; the dockyard stands in the real sea
     if (g.state === 'race') {
       if (P.lap > this.lapSeen && P.lap < 3) { const n = (this.lapSeen = P.lap); if (n) { ui.pop(`第${'一二'[n - 1]}段 ${fmtTime(P.laps[n - 1] ?? 0)}`); ui.banner(...(nap ? SECTIONS : flat ? [['第二段　煞車甩尾', '先煞車，再按空白鍵甩尾', 'wrath'], ['第三段　實戰', '正常賽道，兩種甩尾都用得到', 'ebb']] : dock ? [['第二段　貨櫃巷', '路窄，車會擠在一起', 'ebb'], ['第三段　船塢口', '開進船塢，再飛越斷橋', 'wrath']] : [['第二段　千迴', '連續彎一個接一個，看遠一點', 'ebb'], ['第三段　落谷', '髮夾連環，先煞車再甩尾', 'wrath']])[n - 1]); music.set(n === 1 ? 'lap2' : 'lap3'); } }
-      if (flat) { this.coach(P, ui, dt); if (s > p.start + 30 && s < p.start + 200) this.say('d1', '控制台', '青色的彎：油門踩住，入彎按空白鍵，不用煞車。', 4.2, 0.4); if (s > p.cuts[0] - 90 && s < p.cuts[0]) this.say('d2', '控制台', '橘色的彎：先煞車減速，再按住空白鍵。車子不會自己跟彎，點按方向鍵控制角度。', 5.2); if (s > p.cuts[1] - 60 && s < p.cuts[1] + 60) this.say('d3', '控制台', '這一段沒有提示牌。彎大用油門甩，彎急先煞車再甩，自己判斷。', 4.6); if (s > p.end - 300 && this.once('h4')) { ui.hint('最後直線，全力噴射', 2.4); music.set('finish'); } return void this.hum(s, p); }
+      if (flat) { this.coach(P, ui, dt); if (s > p.start + 30 && s < p.start + 200) this.say('d1', '控制台', '青色的彎：油門踩住，入彎按空白鍵，不用煞車。', 4.2, 0.4); if (s > p.cuts[0] - 90 && s < p.cuts[0]) this.say('d2', '控制台', '橘色的彎：先煞車減速，再按住空白鍵。轉多緊只看方向鍵，和車速無關。', 5.2); if (s > p.cuts[1] - 60 && s < p.cuts[1] + 60) this.say('d3', '控制台', '這一段沒有提示牌。彎大用油門甩，彎急先煞車再甩，自己判斷。', 4.6); if (s > p.end - 300 && this.once('h4')) { ui.hint('最後直線，全力噴射', 2.4); music.set('finish'); } return void this.hum(s, p); }
       if (nap) return void this.hum(s, p); // the dream speaks for itself: napplay.js
       if (dock) { this.yard(s, ui); if (s > p.end - 420 && this.once('h4')) { ui.hint('最後直線，全力噴射', 2.4); music.set('finish'); } return void this.hum(s, p); }
-      if (s > p.start + 40 && s < p.start + 300) this.say('h1', '控制台', '髮夾彎先煞車減速，再按住空白鍵甩尾。車子不會自己跟彎，點按方向鍵控制角度。', 5.4, 0.8);
+      if (s > p.start + 40 && s < p.start + 300) this.say('h1', '控制台', '髮夾彎先煞車，再按住空白鍵甩尾。轉多緊只看方向鍵：按住最緊，點按就轉大一點。', 5.4, 0.8);
       if (s > 800 && this.once('h2')) ui.hint('髮夾彎：先煞車，再甩尾', 2.6);
       p.tricks.forEach((t, i) => { if (s > t - 130 && s < t && this.once('trick' + i)) ui.hint(['假彎：後半段會突然收緊', '假彎：先往左，馬上接右髮夾', '假彎：第二段更緊', '假彎：後半段會突然收緊'][i], 2.6); });
-      if (s > p.cuts[1] - 260 && s < p.cuts[1]) this.say('h3', '控制台', '下面是六個連續髮夾，高速撞護欄會掉動力。', 3.8);
+      if (s > p.cuts[1] - 260 && s < p.cuts[1]) this.say('h3', '控制台', '下面是六個連續髮夾，撞護欄會掉很多速度。', 3.8);
       if (s > p.end - 420 && this.once('h4')) { ui.hint('最後直線，全力噴射', 2.4); music.set('finish'); }
     }
     this.hum(s, p);
