@@ -6,10 +6,10 @@ import { RIDES, pose } from './dream.js';
 import { Car, PERF } from './vehicle.js';
 import { spec, CarBody } from './cars.js';
 import { tidy } from './board.js';
-import { NOW } from './versions.js';
+import { NOW, short } from './versions.js';
 import { clamp, damp, lerp, wrapAngle, WEB } from './util.js';
 
-const $ = (id) => document.getElementById(id), VER = 6000 + NOW /* the way the machines talk to each other, and the version of the game: both have to be the same */, SEATS = 6, LEAD = 5600, FIELDS = 16, A = Math.abs;
+const $ = (id) => document.getElementById(id), AB = short(NOW).split('.').reduce((a, n) => a * 100 + +n, 0), VER = 7e6 + AB /* the way the machines talk to each other, and the version of the game as far as it changes a race (2.1 is 201): both have to be the same */, SEATS = 6, LEAD = 5600, FIELDS = 16, A = Math.abs;
 export const COURSES = { normal: '潮港環線－外海', hard: '潮港環線－暴風圈', pass: '霧鳴嶺', drill: '白鹽灘', dock: '鏽錨灣', nap: '再睡五分鐘' };
 const SUITS = [['#b3202a', '#f3e9d8', '#ff7d70'], ['#e0a012', '#14222a', '#ffd36b'], ['#1f7a4d', '#f1f5ef', '#5fd09a'], ['#dfe3e0', '#c2321f', '#e9efec'], ['#6a3fb0', '#f0d9ff', '#c39bff'], ['#e2601c', '#101a1e', '#ffa45c']]; // by seat: paint, trim, colour on the map
 const now = () => performance.now(), num = (v) => typeof v === 'number' && Number.isFinite(v), r2 = (v) => Math.round(v * 100) / 100, r3 = (v) => Math.round(v * 1000) / 1000;
@@ -48,7 +48,7 @@ export class Duel {
       this.enter(room, code, false, host.peer); let full = 0; for (let i = 0; i < 75 && this.room === room && !this.seat && full < 20; i++) { await wait(200); const vs = room.peers().find((p) => p.peer === host.peer)?.presence?.vs; full = Array.isArray(vs) && this.me && !vs.includes(null) && !vs.includes(this.me) ? full + 1 : 0; } if (this.room === room && !this.seat) { this.leave(); this.busy('', full ? `這個房間已經滿了（最多 ${SEATS} 人）。` : QUIET); }
     } catch (e) { this.fault(e); }
   }
-  differs(ver) { const v = num(ver) && ver > 1000 ? ver % 1000 : 0; return v === NOW ? '你和房主的遊戲版本不同。請兩邊都重新整理頁面。' : v > NOW ? `房主的遊戲是第 ${v} 版，你的是第 ${NOW} 版。請你重新整理頁面，再加入一次。` : `房主的遊戲${v ? `是第 ${v} 版` : '版本比較舊'}，你的是第 ${NOW} 版。請房主重新整理頁面，再開一次房間。`; }
+  differs(ver) { const its = num(ver) && ver > 1e6 ? ver % 1e6 : 0, name = (n) => `${Math.floor(n / 100)}.${n % 100} 版`; return its === AB ? '你和房主的遊戲版本不同。請兩邊都重新整理頁面。' : its > AB ? `房主的遊戲是 ${name(its)}，你的是 ${name(AB)}。請你重新整理頁面，再加入一次。` : `房主的遊戲${its ? `是 ${name(its)}` : '版本比較舊'}，你的是 ${name(AB)}。請房主重新整理頁面，再開一次房間。`; }
   // Everybody who has the panel open can see each other before any room is chosen: that tells a wrong number from a missing connection.
   others() { return (this.api?.peers?.() || []).filter((p) => !p.sameTab && p.kind === 'viewer'); }
   codes() { return [...new Set(this.others().map((p) => p.presence?.rm).filter((c) => typeof c === 'string' && /^\d{4}$/.test(c)))].slice(0, 4); }

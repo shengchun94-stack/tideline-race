@@ -55,7 +55,7 @@ function resample(raw, closed) {
   return out;
 }
 
-const FAST = 1.5, LATE = 45; // the rivals on the one-way roads: how much more speed they carry into a tight bend than the plain line allows, and how hard they brake for it (m/s²)
+const FAST = 0.7, LATE = 45; // the rivals on the one-way roads: how much of the speed that the plain line allows they carry through a tight bend, where they slide with the brake as the player does, and how hard they brake for it (m/s²)
 export class Path {
   constructor(pts, name, o = {}) { // open: a road from here to there instead of a circuit. soft: how far the curvature is smoothed, room: what the racing line keeps from the edge
     this.name = name; this.open = !!o.open; const soft = o.soft || 12;

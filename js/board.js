@@ -5,7 +5,7 @@
 import { WEB, fmtTime } from './util.js';
 import { MAPS, stamp } from './records.js';
 import { PERF } from './vehicle.js';
-import { VERSIONS, NOW, since, counted, retired } from './versions.js';
+import { VERSIONS, NOW, outside, full, short, since, counted, retired } from './versions.js';
 import { spec } from './cars.js';
 
 export const TOP = 10, NAME = 12, SITE = 'https://shengchun94-stack.github.io/tideline-race/';
@@ -37,8 +37,8 @@ export class Board {
     $('ranksMap').replaceChildren(...Object.entries({ ...EXTRA, ...BOARDS }).map(([id, name]) => { const l = el('label'), i = el('input'); Object.assign(i, { type: 'radio', name: 'ranksMap', value: id }); i.onchange = () => this.show(id); l.append(i, el('span', name)); return l; }));
     document.querySelectorAll('input[name=ranksPage]').forEach((i) => (i.onchange = () => { this.flip(i.value); this.show(this.map); }));
     $('openRanks').onclick = () => { G.sound(); this.open(G.opt.diff); }; $('ranksClose').onclick = () => d.close(); d.addEventListener('cancel', (e) => { if (this.must) e.preventDefault(); }); d.addEventListener('close', () => { if (this.must) { d.showModal(); $('ranksWho').focus(); } }); this.owed = []; $('resSend').onclick = () => { G.sound(); this.act?.(); }; $('ranksRename').onclick = () => this.choose(null, true);
-    $('ranksForm').onsubmit = (e) => { e.preventDefault(); this.send(); }; $('ranksNo').onclick = () => this.choose(null); $('ranksWho').value = G.saved.who || ''; $('ranksGo').hidden = WEB; $('ranksList').parentElement.hidden = !WEB; $('version').textContent = `第 ${NOW} 版`;
-    $('ranksVers').querySelector('dl').replaceChildren(...VERSIONS.map(([, what], i) => { const line = el('div'); line.append(el('dt', `第 ${i + 1} 版`), el('dd', period(i + 1)), el('dd', what)); return line; }).reverse());
+    $('ranksForm').onsubmit = (e) => { e.preventDefault(); this.send(); }; $('ranksNo').onclick = () => this.choose(null); $('ranksWho').value = G.saved.who || ''; $('ranksGo').hidden = WEB; $('ranksList').parentElement.hidden = !WEB; $('version').textContent = full(NOW);
+    $('ranksVers').querySelector('dl').replaceChildren(...VERSIONS.map(([v, , what], i) => { const line = el('div'); line.append(el('dt', v), el('dd', period(i + 1)), el('dd', what)); return line; }).reverse());
     // the same name in the settings: kept when the field is left or the settings are closed, never emptied
     const who = $('setWho'), keep = () => { const n = tidy(who.value), old = G.saved.who || ''; if (n && n !== old) { G.saved.who = n; G.save(); this.named(`好，之後會用「${n}」。`); } else if (!n && old) this.named(`名字不能空白，維持「${old}」。`); else who.value = old; };
     who.onchange = keep; who.onkeydown = (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); who.blur(); } }; $('settings').addEventListener('close', keep);
@@ -89,12 +89,12 @@ export class Board {
 
   open(map, run) { this.flip('now'); this.choose(null); $('ranks').showModal(); return this.show(map, run); }
   flip(page) { // the ranking of today, or the page of runs on earlier versions
-    this.page = page; const old = page === 'old'; $('ranks').classList.toggle('old', old); document.querySelectorAll('input[name=ranksPage]').forEach((i) => (i.checked = i.value === page)); $('ranksListHead').textContent = old ? '全服舊紀錄，數字是當時的名次' : `第 ${NOW} 版前十名`; $('ranksMineHead').textContent = old ? '我的舊紀錄，數字是當時自己的第幾快' : '我的前五快'; $('ranksVers').hidden = !old;
+    this.page = page; const old = page === 'old'; $('ranks').classList.toggle('old', old); document.querySelectorAll('input[name=ranksPage]').forEach((i) => (i.checked = i.value === page)); $('ranksListHead').textContent = old ? '全服舊紀錄，數字是當時的名次' : `${short(NOW)} 版前十名`; $('ranksMineHead').textContent = old ? '我的舊紀錄，數字是當時自己的第幾快' : '我的前五快'; $('ranksVers').hidden = !old;
     document.querySelectorAll('input[name=ranksMap]').forEach((i) => (i.parentElement.hidden = !BOARDS[i.value] && !(old && this.G.runs.past(i.value))));
   }
   async show(map, run) {
     const look = ++this.look, there = () => look === this.look; if (!BOARDS[map] && !(this.page === 'old' && this.G.runs.past(map))) map = 'hard'; this.map = map; document.querySelectorAll('input[name=ranksMap]').forEach((i) => (i.checked = i.value === map)); this.say(''); this.choose(null);
-    if (!WEB) $('ranksGo').href = this.link(); if (this.page === 'old') { await this.showOld(map, there); return; } if (!this.on) { this.draw([]); this.say(WEB ? '全服排行榜還沒開通。' : 'Claude 版不能連到外部網站，所以全服排行榜放在公開版。按下面的連結會打開公開版，並帶上你在這裡的紀錄，在那邊就能登榜。'); return; }
+    if (!WEB) $('ranksGo').href = this.link(); if (this.page === 'old') { await this.showOld(map, there); return; } if (!this.on) { this.draw([]); this.say(WEB ? '全服排行榜還沒開通。' : this.behind ? `Claude 版不能連到外部網站，全服排行榜在公開版，那邊還沒有 ${short(NOW)} 版。按下面的連結可以帶 ${short(outside)} 版以前的紀錄過去，${short(NOW)} 版的要等公開版更新才能登榜。` : 'Claude 版不能連到外部網站，所以全服排行榜放在公開版。按下面的連結會打開公開版，並帶上你在這裡的紀錄，在那邊就能登榜。'); return; }
     const old = this.lists.get(map); this.draw(old?.list || [], true); if (!old) this.say('正在讀取排行榜…');
     try { const list = await this.top(map); if (!there()) return; this.say(''); this.draw(list); if (run && this.rank(list, run) <= TOP && !this.sent(run)) this.choose(run); } catch (e) { if (there()) this.say(WHY[e.code] || WHY.offline); }
   }
@@ -107,7 +107,7 @@ export class Board {
 
   drawOld(map, all, mine, none = '這張圖還沒有舊紀錄。') {
     const world = this.boards(map, all), place = new Map(world.flatMap(([, L]) => L.map((r) => [r.id, r.n]))), car = (r) => [el('i'), el('small', spec(r.car).name)], time = (r) => el('time', fmtTime(r.ms / 1000)), at = (r) => el('small', day(r.at), 'day');
-    const fill = (box, groups, none, cells) => box.replaceChildren(...(groups.length ? groups.flatMap(([v, L]) => [el('li', v ? `第 ${v} 版結束時　${day(since(v + 1))}` : '更早的版本', 'head'), ...L.map((r) => { const li = row(box.id === 'ranksList' && (this.sent(r) || this.G.runs.all.has(r.id)) ? 'new' : '', r.car); li.append(el('b', r.n || '－'), ...cells(r)); return li; })]) : [el('li', none, 'none')]));
+    const fill = (box, groups, none, cells) => box.replaceChildren(...(groups.length ? groups.flatMap(([v, L]) => [el('li', v ? `${short(v)} 版結束時　${day(since(v + 1))}` : '更早的版本', 'head'), ...L.map((r) => { const li = row(box.id === 'ranksList' && (this.sent(r) || this.G.runs.all.has(r.id)) ? 'new' : '', r.car); li.append(el('b', r.n || '－'), ...cells(r)); return li; })]) : [el('li', none, 'none')]));
     fill($('ranksList'), world, none, (r) => [el('span', r.name, 'who'), ...car(r), time(r), at(r)]); fill($('ranksMine'), this.boards(map, mine), '這張圖還沒有舊紀錄。', (r) => [time(r), ...car(r), el('em', place.get(r.id) ? `全服第 ${place.get(r.id)} 名` : ''), at(r)]);
   }
 
@@ -138,7 +138,8 @@ export class Board {
   }
 
   // Runs travel from the version on Claude to the public site in the part of the address that is never sent to a server.
-  link() { const list = this.G.runs.kept().map((r) => [r.id, r.map, r.ms, r.car, r.v, r.place, r.at]); return SITE + (list.length ? '#runs=' + pack(list) : ''); }
+  get behind() { return !WEB && short(outside) !== short(NOW); } // the public site does not know the runs of this version yet, so they stay here until it does
+  link() { const list = this.G.runs.kept().filter((r) => !this.behind || counted(r.map, r.car, r.v)[0] <= outside).map((r) => [r.id, r.map, r.ms, r.car, r.v, r.place, r.at]); return SITE + (list.length ? '#runs=' + pack(list) : ''); }
   async arrive() { // called when the menu shows; only the first time can bring anything
     const h = globalThis.location?.hash || ''; if (this.owed.length) { this.G.saved.who ? this.settle() : this.demand(); return; } if (!WEB || !h.startsWith('#runs=')) return; history.replaceState(null, '', location.pathname + location.search); let got = null;
     try { got = this.G.runs.bring(unpack(h.slice(6)).map(([id, map, ms, car, v, place, at]) => ({ id, map, ms, car, v, place, at }))); } catch (e) { /* a damaged link */ }

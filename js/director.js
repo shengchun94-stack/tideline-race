@@ -75,10 +75,10 @@ const geo = new THREE.IcosahedronGeometry(0.7, 4), mat = new THREE.ShaderMateria
 
   // -- the training ground: a word on every bend ------------------------------
   coach(P, ui, dt) {
-    const p = pathT, i = this.marks.length, b = p.bends[i]; if (!b || P.s < b.s0 - 75) return; const q = (this.bend ||= { slide: 0, brake: 0, wall: 0, hook: 0 });
-    if (P.input.brake > 0.3) q.brake += dt; if (P.evs.includes('wall') && P.hit > 0.25) q.wall++; if (P.s > b.s0 - 12) { if (P.dr) q.slide += dt; if (P.hook) q.hook += dt; }
+    const p = pathT, i = this.marks.length, b = p.bends[i]; if (!b || P.s < b.s0 - 75) return; const q = (this.bend ||= { slide: 0, brake: 0, wall: 0, in: 0, hook: 0 });
+    if (P.input.brake > 0.3) q.brake += dt; if (P.evs.includes('wall') && P.hit > 0.25 && !q.wall++) q.in = P.d * b.k > 0; /* the first blow tells what went wrong: against the inner rail it was turned too much, not too late */ if (P.s > b.s0 - 12) { if (P.dr) q.slide += dt; if (P.hook) q.hook += dt; }
     if (P.s < b.s1 + 9) return; const gas = b.how === 'gas', ok = !q.wall && q.slide > 0.3 && (gas ? q.brake < 0.12 : q.hook > 0.3);
-    const t = q.wall ? (gas ? '碰到護欄，早一點甩' : '碰到護欄，早一點煞車') : q.slide <= 0.3 ? (gas ? '沒有甩尾，入彎按空白鍵' : '沒有甩尾，煞車後按空白鍵') : ok ? (gas ? '漂亮的油門甩尾' : '漂亮的煞車甩尾') : gas ? '甩得好，這種彎不必煞車' : '這種彎要先踩煞車再甩尾';
+    const t = q.wall ? (q.in ? '碰到內側護欄，方向鍵放輕一點' : gas ? '碰到外側護欄，早一點甩' : '碰到外側護欄，早一點煞車') : q.slide <= 0.3 ? (gas ? '沒有甩尾，快到彎前按空白鍵' : '沒有甩尾，煞車後按空白鍵') : ok ? (gas ? '漂亮的油門甩尾' : '漂亮的煞車甩尾') : gas ? '甩得好，這種彎不必煞車' : '這種彎要先踩煞車再甩尾';
     this.marks.push(ok); this.bend = null; ui.pop(`第 ${i + 1} 彎　${t}　出彎 ${Math.round(P.v * 3.6)}`);
   }
   // -- the mountain and the training ground ----------------------------------
@@ -87,7 +87,7 @@ const geo = new THREE.IcosahedronGeometry(0.7, 4), mat = new THREE.ShaderMateria
     this.applyLook(dt); this.tun = this.hull = this.quake = 0; g.ts = 1; g.sun.intensity = cur.sunI; U.uPower.value = 1; U.uAlarm.value = 0; if (!dock && !nap) U.uSea.value = damp(U.uSea.value, P.y - 40, 0.7, dt); if (!dock && !flat && !nap) g.hill.mist(g.state === 'intro' ? [4350, 1300, 60][Math.max(0, g.shotN)] : s, g.state === 'intro' ? undefined : dt); // the mist lies a little below the car, all the way down; the dockyard stands in the real sea
     if (g.state === 'race') {
       if (P.lap > this.lapSeen && P.lap < 3) { const n = (this.lapSeen = P.lap); if (n) { ui.pop(`第${'一二'[n - 1]}段 ${fmtTime(P.laps[n - 1] ?? 0)}`); ui.banner(...(nap ? SECTIONS : flat ? [['第二段　煞車甩尾', '先煞車，再按空白鍵甩尾', 'wrath'], ['第三段　實戰', '正常賽道，兩種甩尾都用得到', 'ebb']] : dock ? [['第二段　貨櫃巷', '路窄，車會擠在一起', 'ebb'], ['第三段　船塢口', '開進船塢，再飛越斷橋', 'wrath']] : [['第二段　千迴', '連續彎一個接一個，看遠一點', 'ebb'], ['第三段　落谷', '髮夾連環，先煞車再甩尾', 'wrath']])[n - 1]); music.set(n === 1 ? 'lap2' : 'lap3'); } }
-      if (flat) { this.coach(P, ui, dt); if (s > p.start + 30 && s < p.start + 200) this.say('d1', '控制台', '青色的彎：油門踩住，入彎按空白鍵，不用煞車。', 4.2, 0.4); if (s > p.cuts[0] - 90 && s < p.cuts[0]) this.say('d2', '控制台', '橘色的彎：先煞車減速，再按住空白鍵。轉多緊只看方向鍵，和車速無關。', 5.2); if (s > p.cuts[1] - 60 && s < p.cuts[1] + 60) this.say('d3', '控制台', '這一段沒有提示牌。彎大用油門甩，彎急先煞車再甩，自己判斷。', 4.6); if (s > p.end - 300 && this.once('h4')) { ui.hint('最後直線，全力噴射', 2.4); music.set('finish'); } return void this.hum(s, p); }
+      if (flat) { this.coach(P, ui, dt); if (s > p.start + 30 && s < p.start + 200) this.say('d1', '控制台', '青色的彎：油門踩住，箭頭結束的地方按住空白鍵。車會先滑一小段，再咬住過彎。', 5.4, 0.4); if (s > p.cuts[0] - 90 && s < p.cuts[0]) this.say('d2', '控制台', '橘色的彎：先煞車減速，再按住空白鍵。轉多緊只看方向鍵，和車速無關。', 5.2); if (s > p.cuts[1] - 60 && s < p.cuts[1] + 60) this.say('d3', '控制台', '這一段沒有提示牌。彎大用油門甩，彎急先煞車再甩，自己判斷。', 4.6); if (s > p.end - 300 && this.once('h4')) { ui.hint('最後直線，全力噴射', 2.4); music.set('finish'); } return void this.hum(s, p); }
       if (nap) return void this.hum(s, p); // the dream speaks for itself: napplay.js
       if (dock) { this.yard(s, ui); if (s > p.end - 420 && this.once('h4')) { ui.hint('最後直線，全力噴射', 2.4); music.set('finish'); } return void this.hum(s, p); }
       if (s > p.start + 40 && s < p.start + 300) this.say('h1', '控制台', '髮夾彎先煞車，再按住空白鍵甩尾。轉多緊只看方向鍵：按住最緊，點按就轉大一點。', 5.4, 0.8);
@@ -161,7 +161,7 @@ const geo = new THREE.IcosahedronGeometry(0.7, 4), mat = new THREE.ShaderMateria
     // breakers over the wall
     if (this.sea > -6 && lap === 0) for (const [bs, sd, pw] of BREAK) if (!this.brk.has(bs) && s > bs - 42 - P.v * 0.35 && s < bs) { this.brk.add(bs); const c = pathA.at(bs, sd * (P.hw + 2.2), {}); fx.splash(c.x, c.y - 2, c.z, -c.rx * sd, -c.rz * sd, pw); audio.splash(pw); this.later(0.42, () => { g.post.g.water = Math.max(g.post.g.water, 0.7 * pw); rig.kick(0.22); }); }
     if (lap === 0) {
-      if (s > 60 && s < 400) this.say('a1', '控制台', '路面全濕。過彎按住空白鍵甩尾，可以累積噴射能量。', 4.6, 1.2);
+      if (s > 60 && s < 400) this.say('a1', '控制台', '路面全濕。快到彎前按住空白鍵甩尾，可以累積噴射能量。', 4.6, 1.2);
       if (s > 700 && this.once('b1')) this.strike(430, 60, -330, 1.1);
       if (!g.net && s > 760 && s < 1080) this.say('p1', '控制台', '沈放是全場最快的車手。他和葉汐都不會等你。', 3.4);
       if (s > 1180 && s < 1700) this.say('a2', '控制台', '右邊是跨海大橋，等一下就會開上去。', 3.6);

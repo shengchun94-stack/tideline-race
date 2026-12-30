@@ -245,7 +245,8 @@ button:disabled { opacity: .5; cursor: default; }
 #ranks.old #ranksNote, #ranks.old #ranksGo { margin-top: 8px; } #ranks.old #ranksGo { padding: 8px 14px; } #ranks.old section[hidden] + section #ranksNote:not([hidden]) { display: inline-block; margin-right: 16px; }
 #ranksVers dl { max-height: 135px; }
 #ranksVers dl div { display: grid; grid-template-columns: 62px 172px minmax(0, 1fr); gap: 0 14px; align-items: baseline; padding: 4px 0; border-top: 1px solid rgba(241, 245, 239, .16); font-size: 14px; line-height: 1.5; }
-#ranksVers dt { font-weight: 700; }
+#ranksVers p { margin: 0 0 7px; font-size: 14px; line-height: 1.5; color: rgba(241, 245, 239, .82); }
+#ranksVers dt { font-weight: 700; font-variant-numeric: tabular-nums; }
 #ranksVers dd { color: rgba(241, 245, 239, .82); font-variant-numeric: tabular-nums; }
 #ranksForm { display: grid; gap: 9px; padding-top: 14px; }
 #ranksForm label { font-size: 15px; }
@@ -261,7 +262,7 @@ button:disabled { opacity: .5; cursor: default; }
 #resWorld { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; font-size: 16px; font-weight: 700; color: var(--shell); }
 #resWorld button { min-height: 40px; color: var(--foam); }
 @media (max-height: 640px) { #ranks li { height: 26px; } #ranks .seg span { min-height: 32px; } #ranksForm { padding-top: 7px; gap: 6px; } #ranksForm button, #ranksWho { min-height: 38px; height: 38px; } #ranksNote { margin-top: 6px; font-size: 14px; } #ranks button { min-height: 38px; } #ranks li button { min-height: 22px; } }
-@media (max-height: 700px) { #ranks.old ol { max-height: 172px; } #ranks.old section[hidden] + section ol { max-height: 110px; } #ranksVers dl { max-height: 105px; } }
+@media (max-height: 740px) { #ranks.old ol { max-height: 172px; } #ranks.old section[hidden] + section ol { max-height: 110px; } #ranksVers dl { max-height: 105px; } }
 @media (max-width: 760px) { #ranksVers dl div { grid-template-columns: 62px 1fr; } #ranksVers dd + dd { grid-column: 1 / -1; } #ranksCols { grid-template-columns: 1fr; gap: 14px; } #ranks { overflow: auto; } }
 #info { width: min(820px, 94vw); }
 #info [hidden] { display: none; }
