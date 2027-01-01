@@ -1,9 +1,10 @@
 // The showpieces of speed: boost jets, the wall of lit water a sliding car throws up, light left on the road, and shock rings.
-// Everything for all six cars takes three draw calls. The shapes move on the graphics card; the script only leaves a trail of points.
+// Everything for all six cars takes three draw calls, and a fourth for what belongs to one car alone (aura.js). The shapes move on the graphics card; the script only leaves a trail of points.
 import * as THREE from 'three';
 import { U, COMMON } from './gfx.js';
 import { clamp, damp, lerp, smooth } from './util.js';
 import { Bolts } from './bolts.js';
+import { Aura, IRON } from './aura.js';
 
 export const KEEP = { blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor, blendEquationAlpha: THREE.AddEquation }; // leave the blur mask alone
 export const ADD = { transparent: true, depthWrite: false, toneMapped: false, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, ...KEEP };
@@ -114,10 +115,10 @@ class Wake {
 const texel = (x) => { const s = Math.sin(Math.floor(x) * 127.1) * 43758.5453; return s - Math.floor(s); }; // a cheap flicker: another random level every step
 
 export class Blaze {
-  constructor(scene, cars) { this.jets = new Jets(scene, cars); this.rings = new Rings(scene, cars + 1); this.sun = cars; /* one light more: the late car as it wakes */ this.wake = new Wake(scene, cars); this.bolts = new Bolts(scene); this.t = Array.from({ length: cars }, () => new THREE.Matrix4()); this.c = [0, 0, 0]; }
+  constructor(scene, cars) { this.jets = new Jets(scene, cars); this.rings = new Rings(scene, cars + 1); this.sun = cars; /* one light more: the late car as it wakes */ this.wake = new Wake(scene, cars); this.bolts = new Bolts(scene); this.aura = new Aura(scene, cars); this.t = Array.from({ length: cars }, () => new THREE.Matrix4()); this.c = [0, 0, 0]; }
   clear() { this.rings.clear(); this.wake.clear(); this.bolts.clear(); }
-  hide(i) { for (let k = 0; k < 4; k++) this.jets.off(i * 4 + k); this.jets.on = 2; this.rings.flare(i, 0, 0, 0, 0, PLASMA, 0); for (let k = 0; k < 4; k++) this.wake.kill(i * 4 + k); }
-  flush(dt) { this.jets.flush(); this.rings.flush(dt); this.wake.flush(); this.bolts.flush(dt); }
+  hide(i) { this.aura.off(i); this.aura.on = 2; for (let k = 0; k < 4; k++) this.jets.off(i * 4 + k); this.jets.on = 2; this.rings.flare(i, 0, 0, 0, 0, PLASMA, 0); for (let k = 0; k < 4; k++) this.wake.kill(i * 4 + k); }
+  flush(dt) { this.jets.flush(); this.rings.flush(dt); this.wake.flush(); this.bolts.flush(dt); this.aura.flush(dt); }
 
   // One car, one frame. wet: 0..1, far: distance to the lens
   car(i, c, dt, dist, wet, pool, R) {
@@ -142,14 +143,15 @@ export class Blaze {
     for (let k = 0; k < 4; k++) { if (k >= n || p < 0.005) { this.jets.off(i * 4 + k); continue; } const e = ex[k]; this.jets.set(i * 4 + k, this.t[i].copy(c.m).multiply(this._m.makeTranslation(e[0] + 0.03, e[1], e[2])), p, k > 1 ? len * 0.8 : len, rad, i * 1.7 + k * 0.63, col, s.ign * 0.8, fl); }
     { const e = at(ex[0][0] - 0.25, ex[0][1], 0); this.rings.flare(i, e[0], e[1], e[2], 0.95 + 0.5 * s.ign + 0.25 * p, col, p * (0.75 + 2.2 * s.ign * s.ign + 0.12 * Math.sin(now * 47 + i * 2))); }
     if (p > 0.35 && near) { s.em += dt * 46 * p; while (s.em > 1) { s.em--; const e = ex[(R() * ex.length) | 0]; this.ember(pool, R, at(e[0] - 0.5 - R() * len * 0.5, e[1], e[2]), vx, vz, col, 3); } }
-    this.volts(i, c, s, dt, dist, p, len, pool, R, vx, vz, at);
+    this.volts(i, c, s, dt, dist, p, len, pool, R, vx, vz, at); this.aura.car(i, c, s, dt, dist, pool, this.rings, R, vx, vz, at, this.calm);
     // the slide: colour and strength follow the charge
     const on = c.dr && !c.air ? 1 : 0, T = TIDE[on ? c.tier : 0], hard = clamp(Math.abs(c.beta) * 2.4); s.slide = damp(s.slide, on ? 0.35 + 0.65 * hard : 0, on ? 9 : 5, dt); s.glow = damp(s.glow, on ? 0.35 + 0.35 * c.tier : 0, on ? 10 : 4, dt); if (on || s.glow > 0.02) for (let k = 0; k < 3; k++) s.tint[k] = on ? damp(s.tint[k], T[k], 12, dt) : s.tint[k];
     if (dist < 230) { const rx = m[8], rz = m[10], h = Math.hypot(rx, rz) || 1, lift = c.air ? 0 : 1, way = c.dr || Math.sign(c.beta) || 1, run = wet * smooth(16, 72, v);
       for (let k = 0; k < 2; k++) { const e = k ? 1 : -1, outer = e === -way ? 1 : 0.42, x = X.ax[1], z = e * 0.80, wx = c.x + m[0] * x + rx * z, wz = c.z + m[2] * x + rz * z, wy = c.y + (c.fs || 0) * x + (c.rs || 0) * z;
         const str = lift * seen * clamp(run * (0.24 + 0.34 * B) + s.slide * outer * (0.45 + 0.75 * wet)), hi = 0.30 + 0.34 * run + 0.30 * B * wet + 1.05 * s.slide * outer;
         this.wake.put(i * 4 + k, now, wx, wy, wz, (rx / h) * e, (rz / h) * e, str, s.glow > 0.03 ? s.tint : col, s.glow > 0.03 ? s.glow * 1.5 * (0.5 + 0.5 * outer) : B * 0.55, hi, vx * 0.62, vz * 0.62);
-        this.wake.put(i * 4 + 2 + k, now, wx, wy, wz, rx / h, rz / h, lift * seen * s.glow * (c.isPlayer ? 1 : 0.6), s.tint, 1, 0.13 + 0.025 * c.tier, 0, 0); } }
+        const mk = (s.mark || 0) * 1.15, hotter = mk > s.glow; // the tyres of the red-hot car burn two lines into the road
+        this.wake.put(i * 4 + 2 + k, now, wx, wy, wz, rx / h, rz / h, lift * seen * Math.max(s.glow, mk) * (c.isPlayer ? 1 : hotter ? 0.35 : 0.6), hotter ? IRON : s.tint, 1, hotter ? 0.17 : 0.13 + 0.025 * c.tier, 0, 0); } }
     if (on && c.tier && near) { s.sp += dt * (40 + 55 * c.tier) * (c.isPlayer ? 1 : 0.45); const q = at(X.ax[1] - 0.2, 0.06, -c.dr * 0.86); while (s.sp > 1) { s.sp--; this.spark(pool, R, c, q, vx, vz, m, T); } }
     // in the air: light streams in, rings close around the car, and the tank fills
     if (c.air && c.airT > 0.06 && c.energy < 0.995 && dist < 70) { const C = AIR; s.air += dt * 110; while (s.air > 1) { s.air--; const a = R() * 6.283, b = R() * 2 - 1, r = 2.6 + R() * 1.8, l = 0.22 + R() * 0.14, w = Math.sqrt(1 - b * b), dx = Math.cos(a) * w * r, dy = b * r * 0.8, dz = Math.sin(a) * w * r, k = 0.84 / l; pool.emit(c.x + dx, c.y + 0.6 + dy, c.z + dz, vx - dx * k, c.vy - dy * k, vz - dz * k, l, 0.020, 0.052, C[0] * 15 + 1, C[1] * 15 + 1, C[2] * 15 + 1, 1, 4, 0, 0); }

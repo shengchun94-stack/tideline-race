@@ -17,7 +17,7 @@ export const U = {
   uFront: V(new THREE.Vector4(0, 0, 0, 0)), // tsunami front: point xz, normal xz
   uCut0: V(new THREE.Matrix4()), uCut1: V(new THREE.Matrix4()), uCutSize: V(new THREE.Vector3(1, 1, 1)),
   uTun: V(new THREE.Vector2(-1, -1)), uZoom: V(1), uMist: V(new THREE.Vector3(-1e4, 0, 0)), uCloudTop: V(new THREE.Color(0, 0, 0)), uMoon: V(0), // uZoom: below 1 through a long lens; uMist: height of the sea of cloud, how much of it there is; uMoon: 1 for a clear night with stars
-  uCP: V(Array.from({ length: 6 }, () => new THREE.Vector4(0, -1e5, 1, 0))), uCL: V(Array.from({ length: 6 }, () => new THREE.Vector4())), uCT: V(Array.from({ length: 6 }, () => new THREE.Vector3())), // every car: place and heading, then head light, tail light, -, height, and the colour its flames and slides throw on the road
+  uCP: V(Array.from({ length: 6 }, () => new THREE.Vector4(0, -1e5, 1, 0))), uCL: V(Array.from({ length: 6 }, () => new THREE.Vector4())), uCT: V(Array.from({ length: 6 }, () => new THREE.Vector3())), uGlo: V([0, 1].map(() => new THREE.Vector4(0, -1e5, 0, 1))), uGloC: V([0, 1].map(() => new THREE.Vector3())), /* two cars that glow: place, 1 / range, colour */ // every car: place and heading, then head light, tail light, -, height, and the colour its flames and slides throw on the road
 };
 
 export const COMMON = /* glsl */ `
@@ -90,6 +90,9 @@ vec4 traceSSR(vec3 P, vec3 R, float rough){
 
 let keyN = 0;
 // Adds world position, custom fog and optional snippets to a built-in material.
+const GLOW = `uniform vec3 uGloC[2]; varying vec3 vGlA, vGlB;
+float glowOf(vec3 d, vec3 n){ float q = dot(d, d); return q > 1. ? 0. : max(dot(n, d) * inversesqrt(q + 1e-4) * .65 + .35, 0.) * sq(1. - q) / (.06 + q); }
+vec3 carGlow(vec3 alb, vec3 n){ float a = glowOf(vGlA, n), b = glowOf(vGlB, n); return a + b > 0. ? (uGloC[0] * a + uGloC[1] * b) * (min(alb, vec3(.5)) + .025) : vec3(0.); }`; // the light a glowing car throws on road, rails, walls and trees around it: one comparison for everything out of its reach
 export function patch(mat, o = {}) {
   const key = o.key || 'p' + keyN++;
   mat.fog = false;
@@ -97,7 +100,7 @@ export function patch(mat, o = {}) {
   mat.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, U, o.uniforms || {});
     s.vertexShader = s.vertexShader
-      .replace('#include <common>', `#include <common>\nvarying vec3 vW; uniform float uTime, uSea;\n${o.vPars || ''}`)
+      .replace('#include <common>', `#include <common>\n${o.key === 'car' ? '' : 'uniform vec4 uGlo[2]; varying vec3 vGlA, vGlB;'}\nvarying vec3 vW; uniform float uTime, uSea;\n${o.vPars || ''}`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>\n${o.vMain || ''}`)
       .replace('#include <project_vertex>', `
         vec4 wp0 = vec4(transformed, 1.);
@@ -108,20 +111,20 @@ export function patch(mat, o = {}) {
         ${o.vWorld || ''}
         vW = wp0.xyz;
         vec4 mvPosition = viewMatrix * wp0;
-        gl_Position = projectionMatrix * mvPosition;`)
+        gl_Position = projectionMatrix * mvPosition; ${o.key === 'car' ? '' : 'vGlA = mat3(viewMatrix) * (uGlo[0].xyz - vW) * uGlo[0].w; vGlB = mat3(viewMatrix) * (uGlo[1].xyz - vW) * uGlo[1].w;'}`)
       .replace('#include <worldpos_vertex>', `
         #if defined( USE_ENVMAP ) || defined( DISTANCE ) || defined ( USE_SHADOWMAP ) || defined ( USE_TRANSMISSION ) || NUM_SPOT_LIGHT_COORDS > 0
           vec4 worldPosition = wp0;
         #endif`);
-    let f = s.fragmentShader
-      .replace('#include <common>', `#include <common>\nvarying vec3 vW;\n${COMMON}\n${o.ssr ? SSR : ''}\n${o.fPars || ''}`)
+    const own = o.key === 'car'; let f = s.fragmentShader
+      .replace('#include <common>', `#include <common>\nvarying vec3 vW;\n${COMMON}\n${own ? '' : GLOW}\n${o.ssr ? SSR : ''}\n${o.fPars || ''}`)
       .replace('#include <color_fragment>', `#include <color_fragment>\n${o.color || ''}`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n`)
       .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>\n${o.surf || ''}`)
       .replace('#include <normal_fragment_maps>', `if (!(dot(normal, normal) > .2)) normal = vec3(0., 0., 1.);\n#include <normal_fragment_maps>\n${o.normal || ''}`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${o.emis || ''}`)
       .replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>\n${o.light || ''}`)
-      .replace('#include <opaque_fragment>', `${o.out || ''}\n#include <opaque_fragment>`)
+      .replace('#include <opaque_fragment>', `${o.out || ''}\n${own ? '' : 'outgoingLight += carGlow(diffuseColor.rgb, normal);'}\n#include <opaque_fragment>`)
       .replace('#include <fog_fragment>', `gl_FragColor.rgb = min(atmos(gl_FragColor.rgb, vW), vec3(260.));\n${o.post || ''}`)
       .replace('#include <dithering_fragment>', o.mask !== undefined ? `gl_FragColor.a = ${typeof o.mask === 'number' ? o.mask.toFixed(1) : o.mask};` : '');
     s.fragmentShader = f;

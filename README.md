@@ -53,5 +53,5 @@ python3 -m http.server 8000
 ## 檔案
 
 - `index.html`、`style.css`：畫面與介面
-- `js/`：遊戲程式（`music.js` 五張圖的曲子與播放、`tones.js` 樂器（載入時錄好，比賽中只播放）、`vehicle.js` 車輛與駕駛、`track.js` 賽道、`director.js` 演出、`mirror.js` 後照鏡、`works.js` 鏽錨灣的機關（貼近閃過有獎勵，撞上掉速）、`dream.js` 再睡五分鐘的機關、`nap*.js` 它的場景與聲音、`duel.js` 連線對決、`board.js` 排行榜與舊紀錄、`versions.js` 版本編號與歷史、`direct.js` 瀏覽器之間直接互連）
+- `js/`：遊戲程式（`music.js` 五張圖的曲子與播放、`tones.js` 樂器（載入時錄好，比賽中只播放）、`vehicle.js` 車輛與駕駛、`track.js` 賽道、`director.js` 演出、`mirror.js` 後照鏡、`blaze.js` 噴焰與甩尾特效、`aura.js` 每台車專屬的外觀特效、`works.js` 鏽錨灣的機關（貼近閃過有獎勵，撞上掉速）、`dream.js` 再睡五分鐘的機關、`nap*.js` 它的場景與聲音、`duel.js` 連線對決、`board.js` 排行榜與舊紀錄、`versions.js` 版本編號與歷史、`direct.js` 瀏覽器之間直接互連）
 - `lib/`：three.js（MIT 授權，見 `lib/three-LICENSE.txt`）、PeerJS（MIT 授權，見 `lib/peerjs-LICENSE.txt`）
