@@ -101,8 +101,9 @@ export class Post {
           vec4 pp = uPrev * vec4(wp.xyz, 1.); vec2 vel = (uv - (pp.xy / pp.w * .5 + .5)) * mb;
           float l = length(vel); if (pp.w < 0.) vel = vec2(0.); if (l > .055) vel *= .055 / l;
           vel *= c0.a; l = min(l, .055) * c0.a; float cl = length(ca);
-          if (max(l, cl) * uRes.x > .9){ float j = ign(gl_FragCoord.xy) - .5; vec3 a = col, w = vec3(1.); float hue = min(cl * uRes.x * .5, 1.) * 1.7; // blur and colour fringing share the same taps
-            for (int i = 0; i < MBN; i++){ float t = (float(i) + j + .5) / float(MBN) - .5; vec4 s = texture2D(tCol, clamp(uv + (vel + ca * 2.) * t, .001, .999)); vec3 k = vec3(1. + hue * t, 1., 1. - hue * t) * (c0.a > .5 ? step(.5, s.a) : 1.); a += clamp(s.rgb, 0., 400.) * k; w += k; }
+          if (max(l, cl) * uRes.x > .9){ float j = ign(gl_FragCoord.xy) - .5; vec3 a = col, w = vec3(1.); float hue = min(cl * uRes.x * .5, 1.) * 1.7; bool snap = c0.a > .5 && l * uRes.x > 2.5; // whole pixels only, or the edge of something sharp leaks into the blur beside it
+            // blur and colour fringing share the same taps
+            for (int i = 0; i < MBN; i++){ float t = (float(i) + j + .5) / float(MBN) - .5; vec2 q = clamp(uv + (vel + ca * 2.) * t, .001, .999); if (snap) q = (floor(q * uRes) + .5) / uRes; vec4 s = texture2D(tCol, q); vec3 k = vec3(1. + hue * t, 1., 1. - hue * t) * (c0.a > .5 ? smoothstep(.82, .99, s.a) : 1.); a += clamp(s.rgb, 0., 400.) * k; w += k; }
             col = a / w; } }
         float d = uNF.x * uNF.y / (uNF.y - z * (uNF.y - uNF.x));
         if (dof > .0005) { vec4 b = texture2D(tDof, uv); col = mix(col, b.rgb, max(smoothstep(.0008, .0035, abs(coc(d))), b.a)); }
@@ -112,7 +113,8 @@ export class Post {
         vec3 bl = texture2D(tBloom, uv).rgb;
         col = mix(col, bl, bloom + dm * .12) + (texture2D(tRays, uv + vec2(3.1, 3.1) / uRes).rgb + texture2D(tRays, uv + vec2(-3.1, 3.1) / uRes).rgb + texture2D(tRays, uv + vec2(3.1, -3.1) / uRes).rgb + texture2D(tRays, uv - vec2(3.1, 3.1) / uRes).rgb) * .25 * shafts;
         if (flare > .01) { vec3 s = texture2D(tWide, uv).rgb; col += s * vec3(.42, .72, 1.) * .055 * flare;
-          vec3 gh = texture2D(tHot, .5 - ctr * .62).rgb * vec3(.35, .8, 1.) * .5 + texture2D(tHot, .5 - ctr * 1.45).rgb * vec3(1., .5, .25) * .35 + texture2D(tHot, .5 + ctr * .34).rgb * vec3(.5, 1., .7) * .3; col += gh * .02 * flare * smoothstep(.5, .05, edge); }
+          vec2 g1 = .5 - ctr * .62, g2 = .5 - ctr * 1.45, g3 = .5 + ctr * .34; vec3 hi = smoothstep(.50, .62, vec3(g1.y, g2.y, g3.y)); // only what stands high in the picture (sun, lamps, signs): the fire of the car ahead of the camera would stand in the sky as a pale column, right where the driver looks
+          vec3 gh = texture2D(tHot, g1).rgb * vec3(.35, .8, 1.) * .5 * hi.x + texture2D(tHot, g2).rgb * vec3(1., .5, .25) * .35 * hi.y + texture2D(tHot, g3).rgb * vec3(.5, 1., .7) * .3 * hi.z; col += gh * .02 * flare * smoothstep(.5, .05, edge); }
         if (streak > .01){ float a = atan(ctr.y, ctr.x * uRes.x / uRes.y); float r = length(ctr); float n = texture2D(uNoise, vec2(a * 1.9, uTime * 1.7 - r * .35)).a * texture2D(uNoise, vec2(a * 5.3, uTime * 2.6 - r * .6)).r;
           col += (bl * .8 + vec3(.10, .14, .16)) * smoothstep(.34, .8, n) * smoothstep(.36, .8, r) * streak * .26; }
         col = col * exposure + flash * hue + aura * (.03 + edge * edge * 7.);

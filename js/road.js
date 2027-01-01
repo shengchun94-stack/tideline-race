@@ -17,6 +17,7 @@ export const CARLIGHT = `      uniform vec4 uCP[6], uCL[6]; uniform vec3 uCT[6];
       vec3 carLight(vec3 alb, float n){ // head lights, tail lights and boost flames of every car, on whatever shape the road has
         vec3 o = vec3(0.), a2 = .045 + min(alb, vec3(.24)) * 2.4;
         for (int i = 0; i < 6; i++) { vec4 q = uCP[i], l = uCL[i]; vec2 d = vW.xz - q.xy; float x = dot(d, q.zw), y = d.y * q.z - d.x * q.w; if (x < -11. || x > 33. || abs(y) > 8. || abs(vW.y - l.w) > 5.) continue;
+          if (abs(l.z) > .01) { vec2 g = max(abs(vec2(x, y)) - vec2(2.05, .80), 0.); float r = length(g); o += (l.z > 0. ? vec3(1., .47, .055) : vec3(1., .13, .010)) * (a2 + .04) * abs(l.z) * (exp(-r * 2.3) * 7.5 + exp(-r * .75) * .42) * (.75 + .5 * n); } // light from under a car: gold once 回瀾 has woken, red where 赤潮 is hot. Brightest along the sills and soon gone
           if (x > 2.) { float X = (x - 2.) / 31., Y = abs(y) / 6.5, w = .16 + X * .62, e = .16 * (1. - X); o += vec3(.72, .86, 1.) * a2 * l.x * (exp(-sq((Y - e) / w) * 2.2) + exp(-sq((Y + e) / w) * 2.2)) * smoothstep(0., .07, X) * pow(1. - X, 1.7); }
           float b = -x - 2.45; if (b > -5.) { float yy = y * y, k = smoothstep(-5., -1.5, b); o += k * n * (vec3(1., .060, .022) * l.y * (exp(-b * b * .13 - yy * .42) + 1.6 * exp(-b * b * .60 - yy * .70)) + uCT[i] * exp(-sq(b - 1.1) * .16 - yy * .42)); } }
         return o; }`;

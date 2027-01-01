@@ -42,10 +42,11 @@ export const VERSIONS = [
   ['2.11.1', '2027-01-01T09:05:00Z', '煞甩時車頭慢慢橫出去，不再一下子甩過去；路線和車速不變', {}],
   ['2.11.2', '2027-01-01T11:02:00Z', '公開網站更新到和 Claude 版同一個版本；全服舊紀錄的名次照公開網站實際換版的時間算', {}],
   ['2.11.3', '2027-01-01T14:02:00Z', '每台車都有自己的外觀特效：蒼鰭車身有海水流動、快了展開光鰭；赤潮越快燒得越紅；白浪甩尾捲起發光的浪；回瀾覺醒後全身發光、照亮四周。只改外觀，紀錄照算', {}],
+  ['2.11.4', '2027-01-01T14:40:00Z', '特效改自然：白浪的水霧跟著甩尾幅度、回瀾和赤潮不再像霧、蒼鰭的光鰭只在噴射時長出來', {}],
 ];
 // The version the public site has. When an update must not go there yet, leave the older number here: tools/public.py builds that site only when this is the last number above.
 // Once it may, that line's date has to become the moment it goes public, because on the shared ranking the version before it ends only there. The version on Claude has to be updated together with it, or its ranking window goes on saying that the public site is behind.
-export const PUBLIC = '2.11.3';
+export const PUBLIC = '2.11.4';
 // The versions only the one on Claude ever had, as [first, last]. On the shared ranking the version before them stayed in force until the one after them. Add a pair whenever the public site skips some.
 const SKIPPED = [['2.2.0', '2.11.1']];
 

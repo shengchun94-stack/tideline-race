@@ -197,11 +197,11 @@ export class CarBody {
           awO = smoothstep(.005 + px, .002, d) * (1. + .5 * bk) * smoothstep(g, g + .25, uAwk.w);
           if (uAwk.x > .001) { float x = vO.x + w * .75 - mix(3.6, -3.6, uAwk.x); awS = smoothstep(-.02, .02, x); awF = uAwk.x < .999 ? exp(-sq(x / .20)) + .5 * exp(-sq(x / .8)) : 0.;
             float k = smoothstep(.010 + px, .005, d); awW = k * awS; awD = smoothstep(.028 + px, .018, d) * (1. - k) * awS; awF += (k + .12 * exp(-d * 28.)) * (.80 + .20 * sin(vO.x * 1.9 - uTime * 2.6)) * awS * uAwk.y * (1. + .4 * bk); } } // before: thin amber lines along those seams, creeping up from the tail. After: they stand open and the light inside spills over their edges
-        if (kd == 0 || kd == 1) { float e = pow(1. - ndv, 2.6); diffuseColor.rgb = kd == 0 ? mix(mix(uPaint, uPaint2, e * .8), mix(vec3(.66, .31, .038), vec3(1., .62, .20), e), awS) : uAcc; diffuseColor.rgb *= 1. - .62 * awD; }
+        if (kd == 0 || kd == 1) { float e = pow(1. - ndv, 2.6); diffuseColor.rgb = kd == 0 ? mix(mix(uPaint, uPaint2, e * .8), mix(vec3(.40, .175, .020), vec3(1., .62, .20), e), awS) : uAcc; diffuseColor.rgb *= 1. - .62 * awD; }
         skE = vec3(0.); skN = vec2(0.);
         if (uSkin.x > .5 && (kd <= 1 || kd == 12)) { // the living skins. uSkin: which one, how much of it at rest, how much in use, how far it has flowed back
           float sk = uSkin.x, rest = uSkin.y, hot = uSkin.z, ph = uSkin.w, w = vO.y - abs(vO.z) * .55, fine = smoothstep(.060, .014, length(fwidth(vec2(vO.x, w)))), rim = pow(1. - ndv, 3.);
-          if (kd == 12) { diffuseColor.rgb = vec3(.01); skE = sk < 1.5 ? vec3(.05, .60, 1.) * (1.6 + 12. * hot) : sk < 2.5 ? mix(vec3(1., .07, .004), vec3(1., .40, .07), hot) * (1.3 + 17. * hot) : vec3(.60, .92, 1.) * (3.2 + 15. * hot); }
+          if (kd == 12) { diffuseColor.rgb = vec3(.01); skE = sk < 1.5 ? vec3(.05, .60, 1.) * (1.6 + 12. * hot) : sk < 2.5 ? mix(vec3(1., .07, .004), vec3(1., .40, .07), hot) * (1.3 + 17. * hot) : vec3(.60, .92, 1.) * (2.4 + 5. * hot); }
           else if (sk < 1.5) { // a thin sheet of sea water running back over the paint, and the light that comes up through it
             vec2 p = vec2(vO.x * .30 + ph, w * .62), n = texture2D(uNorm, vec2(vO.x * .42 + ph, w * .55)).rg - .5; vec4 m = texture2D(uNoise, vec2(vO.x * .13 + ph * .5, w * .22)); skN = n; p += (m.ra - .5) * .16 + n * .02; float c = pow(1. - min(texture2D(uCell, p).r, texture2D(uCell, p * vec2(1., 1.37) + vec2(vO.x * .11 + ph * .5, .37)).r), 9.) * fine, s = smoothstep(.25, .75, m.r);
             if (kd == 0) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.004, .060, .105), (.45 + .30 * s) * rest);
@@ -209,11 +209,11 @@ export class CarBody {
           else if (sk < 2.5) { // iron in the fire: plates of scale with the melt glowing between them, from the nose and the wheel arches inwards
             vec2 a2 = vec2(min(abs(vO.x - uAx.x), abs(vO.x - uAx.y)), vO.y - .34); float arch = smoothstep(.34, .06, abs(length(a2) - .40)) * smoothstep(.50, .80, abs(vO.z)), Z = max(smoothstep(uAx.z - 1.15, uAx.z, vO.x), arch), n = texture2D(uNoise, vec2(vO.x * .33, w * .5)).r, T = clamp(rest * .36 * Z + hot * (.34 + .58 * Z) + hot * (n - .5) * .5, 0., 1.25);
             vec4 q = texture2D(uCell, vec2(vO.x * .30, w * .60) + (n - .5) * .10); float e = 1. - smoothstep(.015, .07 + .20 * T, q.r), pulse = .72 + .28 * sin(uTime * (1.6 + 2.4 * q.g) + q.g * 40.); e = mix(.22, e, fine);
-            diffuseColor.rgb *= 1. - .80 * smoothstep(.22, .85, T) * (1. - .6 * e); skE = mix(vec3(.85, .025, .002), vec3(1., .34, .045), smoothstep(.25, 1.1, T + .25 * e)) * (e * T * T * 23. + T * T * (.55 + 1.1 * Z)) * pulse; }
+            diffuseColor.rgb *= 1. - .80 * smoothstep(.22, .85, T) * (1. - .6 * e); skE = mix(vec3(.85, .025, .002), vec3(1., .34, .045), smoothstep(.25, 1.1, T + .25 * e)) * (e * T * T * 21. + T * T * .30 * Z) * pulse; }
           else if (sk < 3.5) { // mother of pearl; in a slide the wash climbs up the flanks
             if (kd == 0) { vec3 ir = .5 + .5 * cos(6.2832 * (ndv * 1.15 + vO.x * .10 + w * .28 + vec3(0., .33, .67))); diffuseColor.rgb *= mix(vec3(1.), .50 + .76 * ir, (.30 + .5 * rim) * rest); }
-            float c = pow(1. - texture2D(uCell, vec2(vO.x * .45 + ph, w * 1.0 + .2)).r, 4.) * fine, up = smoothstep(.95 * hot + .10, .25 * hot, w + .35); skE = vec3(.50, .90, 1.) * (rim * (.18 + 3.4 * hot) + (c * 3.2 + .25) * up * hot); }
-          else skE = vec3(1., .47, .06) * (.13 + .12 * vNO.y + 2.9 * pow(1. - ndv, 2.2)) * hot * awS; // light from inside, strongest along every edge
+            float up = smoothstep(.95 * hot + .10, .25 * hot, w + .35); skE = vec3(.50, .90, 1.) * (rim * (.16 + 1.2 * hot) + .05 * up * hot); }
+          else skE = vec3(1., .50, .09) * 2.2 * pow(1. - ndv, 3.6) * hot * awS; // only the edges catch it: the light itself is in the open seams
         }
         if (kd == 2 && vColor.r < .012) diffuseColor.rgb *= .8 + .4 * step(.5, fract((vO.x + vO.z) * 36.)) * step(.5, fract((vO.x - vO.z + vO.y) * 36.));`,
       surf: 'roughnessFactor = vMt.x; metalnessFactor = vMt.y;',

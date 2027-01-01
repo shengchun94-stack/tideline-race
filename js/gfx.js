@@ -91,7 +91,7 @@ vec4 traceSSR(vec3 P, vec3 R, float rough){
 let keyN = 0;
 // Adds world position, custom fog and optional snippets to a built-in material.
 const GLOW = `uniform vec3 uGloC[2]; varying vec3 vGlA, vGlB;
-float glowOf(vec3 d, vec3 n){ float q = dot(d, d); return q > 1. ? 0. : max(dot(n, d) * inversesqrt(q + 1e-4) * .65 + .35, 0.) * sq(1. - q) / (.06 + q); }
+float glowOf(vec3 d, vec3 n){ float q = dot(d, d); return q > 1. ? 0. : max(dot(n, d) * inversesqrt(q + 1e-4) * .85 + .15, 0.) * sq(1. - q) / (.06 + q); }
 vec3 carGlow(vec3 alb, vec3 n){ float a = glowOf(vGlA, n), b = glowOf(vGlB, n); return a + b > 0. ? (uGloC[0] * a + uGloC[1] * b) * (min(alb, vec3(.5)) + .025) : vec3(0.); }`; // the light a glowing car throws on road, rails, walls and trees around it: one comparison for everything out of its reach
 export function patch(mat, o = {}) {
   const key = o.key || 'p' + keyN++;
