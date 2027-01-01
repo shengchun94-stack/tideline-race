@@ -95,9 +95,9 @@ body.film #hud { opacity: 0; }
 #pos.up { animation: posUp .5s; }
 @keyframes posUp { 0% { color: var(--lagoon); transform: translateY(-9px) scale(1.12); } 100% { color: var(--foam); transform: none; } }
 #board { list-style: none; padding: 0; margin-top: 12px; display: grid; gap: 2px; font-size: 15px; font-weight: 700; width: 196px; }
-#board li { display: grid; grid-template-columns: 18px 6px minmax(0, 1fr) auto; gap: 8px; align-items: center; height: 26px; }
+#board li { display: grid; grid-template-columns: 18px 9px minmax(0, 1fr) auto; gap: 8px; align-items: center; height: 26px; }
 #board li b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#board li i { width: 6px; height: 16px; background: var(--c); }
+#board li i { width: 9px; height: 16px; background: var(--c); box-shadow: 0 0 0 1px rgba(255, 255, 255, .6); }
 #board li em { font: italic 600 17px/1 var(--num); opacity: .92; }
 #board li span { font: italic 800 18px/1 var(--num); }
 #board li.me { color: var(--shell); }
@@ -293,6 +293,7 @@ dialog h1, #fatal h1 { font: 400 40px/1.05 var(--show); }
 .range input { width: 100%; accent-color: var(--coral); height: 28px; }
 .check { display: flex; gap: 12px; align-items: center; min-height: 44px; cursor: pointer; }
 .checks { display: grid; grid-template-columns: 1fr 1fr; gap: 0 16px; }
+.check.wide { grid-column: 1 / -1; }
 .check input { width: 22px; height: 22px; accent-color: var(--coral); }
 #fps { position: fixed; bottom: 2px; left: 50%; transform: translateX(-50%); z-index: 6; padding: 0 9px; font: 600 14px/20px var(--num), var(--body); letter-spacing: .02em; font-variant-numeric: tabular-nums; white-space: nowrap; pointer-events: none; background: rgba(2, 18, 22, .62); }
 #fps b { font-size: 16px; }

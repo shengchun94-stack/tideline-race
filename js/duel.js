@@ -11,7 +11,6 @@ import { clamp, damp, lerp, wrapAngle, WEB } from './util.js';
 
 const $ = (id) => document.getElementById(id), AB = short(NOW).split('.').reduce((a, n) => a * 100 + +n, 0), VER = 7e6 + AB /* the way the machines talk to each other, and the version of the game as far as it changes a race (2.1 is 201): both have to be the same */, SEATS = 6, LEAD = 5600, FIELDS = 16, A = Math.abs;
 export const COURSES = { normal: '潮港環線－外海', hard: '潮港環線－暴風圈', pass: '霧鳴嶺', drill: '白鹽灘', dock: '鏽錨灣', nap: '再睡五分鐘' };
-const SUITS = [['#b3202a', '#f3e9d8', '#ff7d70'], ['#e0a012', '#14222a', '#ffd36b'], ['#1f7a4d', '#f1f5ef', '#5fd09a'], ['#dfe3e0', '#c2321f', '#e9efec'], ['#6a3fb0', '#f0d9ff', '#c39bff'], ['#e2601c', '#101a1e', '#ffa45c']]; // by seat: paint, trim, colour on the map
 const now = () => performance.now(), num = (v) => typeof v === 'number' && Number.isFinite(v), r2 = (v) => Math.round(v * 100) / 100, r3 = (v) => Math.round(v * 1000) / 1000;
 const swap = (list, i, v) => list.map((q, k) => (k === i ? v : q)), wait = (ms) => new Promise((f) => setTimeout(f, ms));
 const FATAL = { not_granted: '這個 Claude 帳號連不上房間。最穩的方法是兩台筆電登入同一個帳號。不同帳號要由遊戲擁有者在「分享」用電子郵件邀請，並把「知道連結的任何人」改成只限受邀的人，再重新整理頁面。', not_permitted: '這個 Claude 帳號不能使用房間。請改用同一個帳號登入兩台筆電。', limit_reached: '目前房間太多，請稍後再試。',
@@ -32,21 +31,28 @@ export class Duel {
   // -- the room ----------------------------------------------------------------
   async link() { // the connection to whoever else has the game open
     if (this.api) return this.api; if (WEB) return (this.api = (await import('./direct.js')).api); for (let i = 0; i < 10 && !window.claude?.use; i++) await wait(300);
-    const api = window.claude?.use ? await Promise.race([window.claude.use('room'), wait(15000).then(() => null)]) : null; if (!api) throw Object.assign(new Error('no room'), { code: 'not_granted' });
-    for (let i = 0; i < 40 && !api.connected(); i++) await wait(150); this.api = api; return api;
+    const slow = setTimeout(() => { if (this.wip) this.busy('平台第一次連線比較慢，請再等一下…'); }, 6000), api = window.claude?.use ? await Promise.race([window.claude.use('room'), wait(65000).then(() => null)]) : null; clearTimeout(slow); if (!api) throw Object.assign(new Error('no room'), { code: 'not_granted' });
+    for (let i = 0; i < 100 && !api.connected(); i++) await wait(150); this.api = api; return api;
   }
   async create() {
-    this.busy('正在開房間…'); try {
-      const api = await this.link(); for (let i = 0; i < 5; i++) { const code = String(1000 + Math.floor(Math.random() * 9000)); if (api.host) { const room = await api.host(code).catch((e) => { if (e.code !== 'taken') throw e; }); if (!room) continue; this.enter(room, code, true); return; } const room = await api.join(`tl-${code}`); await wait(700); if (room.peers().some((p) => !p.sameTab && p.kind === 'viewer')) { await room.leave(); continue; } this.enter(room, code, true); return; }
+    const job = (this.job = {}), off = () => this.job !== job; this.busy('正在開房間…'); try {
+      const api = await this.link(); for (let i = 0; i < 5; i++) { const code = String(1000 + Math.floor(Math.random() * 9000)); if (api.host) { const room = await api.host(code).catch((e) => { if (e.code !== 'taken') throw e; }); if (!room) continue; if (off()) { room.leave(); return; } this.enter(room, code, true); return; } const room = await api.join(`tl-${code}`); await wait(700); if (room.peers().some((p) => !p.sameTab && p.kind === 'viewer')) { await room.leave(); continue; } if (off()) { await room.leave(); return; } this.enter(room, code, true); return; }
       this.busy('', '開不了房間，請再試一次。');
-    } catch (e) { this.fault(e); }
+    } catch (e) { if (!off()) this.fault(e); }
   }
-  async join(code) {
-    if (!/^\d{4}$/.test(code)) { this.busy('', '房號是 4 個數字。'); return; } this.busy('正在加入…'); try {
-      const api = await this.link(), room = await api.join(api.host ? code : `tl-${code}`); let host = null; for (let i = 0; i < 75 && !host; i++) { await wait(200); if (i === 25) this.busy('還在找房主…'); if (i >= 25) { const open = this.codes(); if (open.length && !open.includes(code) && room.peers().length < 2) break; } host = room.peers().find((p) => !p.sameTab && p.presence?.h === 1); }
-      if (!host) { const bad = this.why(code, room); await room.leave(); this.busy('', bad); return; } if (host.presence.ver !== VER) { await room.leave(); this.busy('', this.differs(host.presence.ver)); return; }
-      this.enter(room, code, false, host.peer); let full = 0; for (let i = 0; i < 75 && this.room === room && !this.seat && full < 20; i++) { await wait(200); const vs = room.peers().find((p) => p.peer === host.peer)?.presence?.vs; full = Array.isArray(vs) && this.me && !vs.includes(null) && !vs.includes(this.me) ? full + 1 : 0; } if (this.room === room && !this.seat) { this.leave(); this.busy('', full ? `這個房間已經滿了（最多 ${SEATS} 人）。` : QUIET); }
-    } catch (e) { this.fault(e); }
+  async join(code) { // up to three rounds before the player has to do anything: a first try can fail for reasons that are gone a moment later
+    if (!/^\d{4}$/.test(code)) { this.busy('', '房號是 4 個數字。'); return; } const job = (this.job = {}), off = () => this.job !== job; this.busy('正在加入…');
+    for (let k = 0; ; k++) {
+      let r; try { r = await this.knock(code, off); } catch (e) { if (off()) return; if (FATAL[e?.code] || k > 1) { this.fault(e); return; } if (this.room) this.leave(); r = {}; }
+      if (r.done || off()) return; if (r.end || k > 1) { this.busy('', r.bad || '連線沒有成功，請再試一次。'); return; } this.busy(`還沒連上，自動再試一次（第 ${k + 2} 次）…`); await wait(700);
+    }
+  }
+  async knock(code, off) { // one round. done: nothing more to do. end: another round would not help
+    const api = await this.link(); if (off()) return { done: 1 }; const room = await api.join(api.host ? code : `tl-${code}`, { say: (n) => off() || this.busy(`還沒連上，自動再試一次（第 ${n} 次）…`), quit: off }); let host = null, sure = false;
+    for (let i = 0; i < 50 && !host && !off(); i++) { await wait(200); if (i >= 25) { const open = this.codes(); if (open.length && !open.includes(code) && room.peers().length < 2) { sure = true; break; } } host = room.peers().find((p) => !p.sameTab && p.presence?.h === 1); }
+    if (off()) { await room.leave(); return { done: 1 }; } if (!host) { const bad = this.why(code, room); await room.leave(); return { bad, end: sure }; } if (host.presence.ver !== VER) { await room.leave(); return { bad: this.differs(host.presence.ver), end: 1 }; }
+    this.enter(room, code, false, host.peer); let full = 0; for (let i = 0; i < 60 && this.room === room && !this.seat && full < 20; i++) { await wait(200); const vs = room.peers().find((p) => p.peer === host.peer)?.presence?.vs; full = Array.isArray(vs) && this.me && !vs.includes(null) && !vs.includes(this.me) ? full + 1 : 0; }
+    if (this.room !== room || this.seat) return { done: 1 }; this.leave(); return { bad: full ? `這個房間已經滿了（最多 ${SEATS} 人）。` : QUIET, end: !!full };
   }
   differs(ver) { const its = num(ver) && ver > 1e6 ? ver % 1e6 : 0, name = (n) => `${Math.floor(n / 100)}.${n % 100} 版`; return its === AB ? '你和房主的遊戲版本不同。請兩邊都重新整理頁面。' : its > AB ? `房主的遊戲是 ${name(its)}，你的是 ${name(AB)}。請你重新整理頁面，再加入一次。` : `房主的遊戲${its ? `是 ${name(its)}` : '版本比較舊'}，你的是 ${name(AB)}。請房主重新整理頁面，再開一次房間。`; }
   // Everybody who has the panel open can see each other before any room is chosen: that tells a wrong number from a missing connection.
@@ -105,16 +111,16 @@ export class Duel {
     if (boss) { const e = Array.isArray(m.echo) && m.echo[this.seat - 1]; if (Array.isArray(e) && num(e[0]) && num(e[1])) { const rtt = at - e[0] - e[1]; if (rtt >= 0 && rtt < 4000) { this.best.push({ rtt, off: m.t + rtt / 2 - at, at }); if (this.best.length > 90) this.best.shift(); const b = this.best.filter((q) => at - q.at < 12000).sort((a, c) => a.rtt - c.rtt)[0]; this.rtt = b.rtt; this.to = b.off; if (this.ph === 'lobby' || !this.synced) { this.off = b.off; this.synced = true; } } } } // the quickest round trip gives the truest clock
     const x = m.x; F.got = { u: m.u, at, x: num(m.u) && Array.isArray(x) && x.length === FIELDS && x.every(num) ? x : null };
     if (R?.ids.includes(F.id) && !R.fin.has(F.id)) { if (Array.isArray(m.fin) && m.fin[0] === R.n && num(m.fin[1]) && m.fin[1] > 0) { R.fin.set(F.id, m.fin[1]); R.out.delete(F.id); this.tally(); this.g.duelNews(); } else if (F.quit === R.n) this.away(F.id, '退出'); }
-    if (boss) { if (Object.hasOwn(COURSES, m.map)) this.map = m.map; if (Array.isArray(m.win) && m.win.length === SEATS && m.win.every(num) && String(m.win) !== String(this.wins)) { this.wins = [...m.win]; this.g.duelNews(); } const go = m.go; if (Array.isArray(go) && num(go[0]) && num(go[1]) && Array.isArray(go[3]) && go[3].includes(this.seat) && go[0] > this.n && this.synced && this.ph !== 'race' && go[1] - this.off - at > -3000) { if (Object.hasOwn(COURSES, go[2])) this.map = go[2]; this.start(go[0], go[1] - this.off, go[3]); return; } }
+    if (boss) { if (Object.hasOwn(COURSES, m.map)) this.map = m.map; if (Array.isArray(m.win) && m.win.length === SEATS && m.win.every(num) && String(m.win) !== String(this.wins)) { this.wins = [...m.win]; this.g.duelNews(); } const go = m.go; if (Array.isArray(go) && num(go[0]) && num(go[1]) && Array.isArray(go[3]) && go[3].includes(this.seat) && go[0] > this.n && this.synced && this.ph !== 'race' && go[1] - this.off - at > -3000) { if (Object.hasOwn(COURSES, go[2])) this.map = go[2]; this.start(go[0], go[1] - this.off, go[3], go[4]); return; } }
     if (this.host) this.match(); if (was !== `${F.car}${F.ok}${F.ph}${F.who}` || this.shownMap !== this.map) this.draw();
   }
   match(force = false) { // the host calls the start once everybody is ready, or at once with those who are
     if (!this.host || !this.ok || this.ph === 'race') return; const on = this.list.filter((F) => this.ready(F)); if (!on.length || (!force && on.length < this.foes.size)) return;
-    const n = this.n + 1, at = Math.round(now()) + LEAD, grid = [0, ...on.map((F) => F.seat)].map((q) => [Math.random(), q]).sort((a, b) => a[0] - b[0]).map((q) => q[1]); this.go = [n, at, this.map, grid]; this.start(n, at, grid);
+    const n = this.n + 1, at = Math.round(now()) + LEAD, grid = [0, ...on.map((F) => F.seat)].map((q) => [Math.random(), q]).sort((a, b) => a[0] - b[0]).map((q) => q[1]); const cars = grid.map((q) => (q ? this.list.find((F) => F.seat === q).car : this.lock || this.g.opt.car)); this.go = [n, at, this.map, grid, cars]; this.start(n, at, grid, cars);
   }
   ready(F) { return F.ok && F.syn && F.ph !== 'race' && this.live(F); }
-  start(n, at, grid) {
-    const crew = grid.map((q) => (q === this.seat ? null : this.list.find((F) => F.seat === q))).filter((F) => F !== undefined), ids = crew.map((F) => (F ? F.id : this.me)); Object.assign(this, { n, ph: 'race', ok: false, fin: null, quit: 0, race: { n, ids, seats: new Map(crew.map((F, i) => [ids[i], F ? F.seat : this.seat])), fin: new Map(), out: new Map(), over: false } });
+  start(n, at, grid, cars) {
+    grid.forEach((q, i) => { const F = q !== this.seat && this.list.find((o) => o.seat === q); if (F) F.suit = Array.isArray(cars) && Object.hasOwn(PERF, cars[i]) ? cars[i] : F.car; }); const crew = grid.map((q) => (q === this.seat ? null : this.list.find((F) => F.seat === q))).filter((F) => F !== undefined), ids = crew.map((F) => (F ? F.id : this.me)); Object.assign(this, { n, ph: 'race', ok: false, fin: null, quit: 0, race: { n, ids, seats: new Map(crew.map((F, i) => [ids[i], F ? F.seat : this.seat])), fin: new Map(), out: new Map(), over: false } });
     if (this.lock && this.lock !== this.g.opt.car) this.g.pickCar(this.lock); $('duel').close(); this.g.board.shelve(); this.g.duelBegin(this.map, crew, at); this.say();
   }
   watch() { // many times a second: has anybody gone quiet?
@@ -153,15 +159,15 @@ export class Duel {
     const air = f & 8 ? 1 : 0; if (c.air && !air && c.airT > 0.3) { c.landed = 0.6; c.hv -= 1.6; c.evs.push('land'); } c.air = air; c.airT = air ? c.airT + dt : 0; c.landed = Math.max(0, c.landed - dt * 2.4); c.vy = o.ty * v + (air ? x[7] : 0); c.sF = damp(c.sF, air ? clamp(c.vy / Math.max(20, v), -0.4, 0.35) : c.q.ty, 16, dt); c.sR = damp(c.sR, c.q.ry, 12, dt);
     c.temper(); { const q = clamp(A(v) / (c.P.top + 8)), G = [0, 0.13, 0.25, 0.39, 0.55, 0.74, 1.15]; let n = 1; while (n < 6 && q > G[n]) n++; c.gear = n; c.rpm = damp(c.rpm, clamp(0.34 + 0.66 * ((q - G[n - 1] * 0.62) / (G[n] - G[n - 1] * 0.62)), 0.13, 1.06), 16, dt); }
   }
-  crew(foes) { // a car for each of the others, painted in the colour of the seat: two drivers may well have chosen the same model
-    const g = this.g, used = {}, park = (this.park ||= {}); return foes.map((F) => { const k = (used[F.car] = (used[F.car] ?? -1) + 1), row = (park[F.car] ||= []); if (!row[k]) { const b = new CarBody(F.car); b.group.matrixAutoUpdate = false; b.group.visible = false; g.scene.add(b.group); row[k] = new Car(F.car, b, { bridge: g.bridge }, {}); } const c = (F.body = row[k]), [paint, trim, dot] = SUITS[F.seat]; c.body.wear(paint, trim, String(F.seat + 1)); return Object.assign(c, { net: true, foe: F, name: this.name(F), color: dot, up0: 0, rel: undefined, stale: true }); });
+  crew(foes) { // a car for each of the others, in the colours everybody knows from the menu; the number on it is that of the seat
+    const g = this.g, used = {}, park = (this.park ||= {}); return foes.map((F) => { const id = F.suit, k = (used[id] = (used[id] ?? -1) + 1), row = (park[id] ||= []); if (!row[k]) { const b = new CarBody(id); b.group.matrixAutoUpdate = false; b.group.visible = false; g.scene.add(b.group); row[k] = new Car(id, b, { bridge: g.bridge }, {}); } const c = (F.body = row[k]), { paint, accent } = spec(id); c.body.wear(paint, accent, String(F.seat + 1)); return Object.assign(c, { net: true, foe: F, name: this.name(F), color: paint, up0: 0, rel: undefined, stale: true }); });
   }
 
   // -- the panel ---------------------------------------------------------------
   bind() {
     const d = $('duel'), g = this.g; if (WEB) $('duelHow').textContent = `不用登入，最多 ${SEATS} 人。一個人按「開房間」，其他人輸入房號。`; $('duelRank').textContent = WEB ? '成績會列入紀錄和全服排行榜。外海沒有全服榜，只列入自己的紀錄。' : '成績會列入你的紀錄。'; $('openDuel').onclick = () => { g.sound(); g.audio.tick(); this.open(); }; $('duelNew').onclick = () => { g.audio.pick(); this.create(); }; $('duelForm').onsubmit = (e) => { e.preventDefault(); g.audio.pick(); this.join($('duelCode').value.trim()); }; $('duelClose').onclick = () => d.close();
     $('duelOut').onclick = () => { this.leave(); d.close(); }; $('duelOk').onclick = () => { g.audio.pick(); this.ok = !this.ok; this.lock = this.ok ? g.opt.car : ''; this.note(''); this.say(); this.match(); if (this.ph === 'lobby') this.draw(); }; $('duelForce').onclick = () => { g.audio.pick(); this.match(true); };
-    d.addEventListener('cancel', (e) => { if (this.on || this.wip) e.preventDefault(); }); d.addEventListener('close', () => { if (g.state !== 'menu') return; $('go').focus({ preventScroll: true }); g.board.arrive(); }); $('duelCode').oninput = (e) => { e.target.value = e.target.value.replace(/[０-９]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 65248)).replace(/\D/g, '').slice(0, 4); };
+    d.addEventListener('cancel', (e) => { if (this.on) e.preventDefault(); }); d.addEventListener('close', () => { if (this.wip && !this.on) { this.job = null; this.busy(''); } /* closed while still trying: called off */ if (g.state !== 'menu') return; $('go').focus({ preventScroll: true }); g.board.arrive(); }); $('duelCode').oninput = (e) => { e.target.value = e.target.value.replace(/[０-９]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 65248)).replace(/\D/g, '').slice(0, 4); };
     const box = $('duelCars'); for (const id of Object.keys(PERF)) { const l = document.createElement('label'), i = document.createElement('input'), s = document.createElement('span'), c = document.createElement('i'); i.type = 'radio'; i.name = 'duelCar'; i.value = id; c.style.setProperty('--c', spec(id).paint); s.append(spec(id).name, c); l.append(i, s); box.append(l); i.onchange = () => { g.audio.pick(); g.pickCar(id); document.querySelectorAll('input[name=car]').forEach((q) => (q.checked = q.value === id)); this.ok = false; this.lock = ''; this.say(); this.draw(); }; }
     document.querySelectorAll('input[name=duelMap]').forEach((i) => (i.onchange = () => { g.audio.tick(); this.map = i.value; this.ok = false; this.lock = ''; this.say(); this.draw(); }));
     addEventListener('pagehide', () => { if (this.room) this.room.leave().catch(() => {}); });
@@ -175,7 +181,7 @@ export class Duel {
   }
   lines() {
     if (!this.on) return; const g = this.g, L = this.list, put = (e, t) => { if (e.textContent !== t) e.textContent = t; }, all = [{ seat: this.seat, me: true }, ...L].sort((a, b) => a.seat - b.seat), state = (F) => (!this.live(F) ? ['連線中斷'] : F.ph === 'race' ? ['比賽中'] : F.ok ? ['已準備', 1] : F.ph === 'done' ? ['在成績畫面'] : ['選車中']);
-    [...$('duelList').children].forEach((li, i) => { const q = all[i]; li.hidden = !q; if (!q) return; const [t, good] = q.me ? (this.ok ? ['已準備', 1] : ['選車中']) : state(q), won = this.wins[q.seat]; li.style.setProperty('--c', SUITS[q.seat][2]); li.classList.toggle('good', !!good); put(li.children[1], q.me ? '你' : this.name(q)); put(li.children[2], spec(q.me ? g.opt.car : q.car).name); put(li.children[3], won ? `${won} 勝` : ''); put(li.children[4], t); });
+    [...$('duelList').children].forEach((li, i) => { const q = all[i]; li.hidden = !q; if (!q) return; const [t, good] = q.me ? (this.ok ? ['已準備', 1] : ['選車中']) : state(q), won = this.wins[q.seat]; li.style.setProperty('--c', spec(q.me ? g.opt.car : q.car).paint); li.classList.toggle('good', !!good); put(li.children[1], q.me ? '你' : this.name(q)); put(li.children[2], spec(q.me ? g.opt.car : q.car).name); put(li.children[3], won ? `${won} 勝` : ''); put(li.children[4], t); });
     const n = L.length, ok = L.filter((F) => this.ready(F)).length, ms = Math.max(1, this.host ? Math.max(0, ...L.map((F) => F.ping)) : Math.round(this.rtt / 2)), busy = L.some((F) => F.ph === 'race'); $('duelForce').hidden = !(this.host && this.ok && ok && ok < n);
     put($('duelTip'), !n ? (this.host ? `請朋友打開同一個遊戲，按「連線對決」輸入這個房號，最多 ${SEATS} 人。${this.reach()}` : '正在和房主連線…') : `${n + 1} 人在房間裡${n + 1 < SEATS ? `，還能再加 ${SEATS - 1 - n} 人` : '，滿了'}。${busy ? '等這場比完，' : ''}所有人都按「準備」就會開始倒數。延遲約 ${ms} 毫秒。`);
   }

@@ -5,7 +5,7 @@
 import { WEB, fmtTime } from './util.js';
 import { MAPS, stamp } from './records.js';
 import { PERF } from './vehicle.js';
-import { VERSIONS, NOW, outside, full, short, since, counted, retired } from './versions.js';
+import { VERSIONS, NOW, outside, full, short, since, counted, retired, shared, after } from './versions.js';
 import { spec } from './cars.js';
 
 export const TOP = 10, NAME = 12, SITE = 'https://shengchun94-stack.github.io/tideline-race/';
@@ -20,7 +20,7 @@ const el = (tag, text, cls) => { const e = document.createElement(tag); if (text
 const row = (cls, car) => { const li = el('li', undefined, cls); if (car) li.style.setProperty('--c', spec(car).paint); return li; }, quick = (a, b) => a.ms - b.ms || (a.at < b.at ? -1 : 1);
 const WHY = { refused: '資料庫沒有收下這筆成績。', busy: '今天的使用量滿了，明天再試。', offline: '連不上排行榜，請檢查網路後再試一次。' };
 const day = (at) => { const d = new Date(at), two = (n) => String(n).padStart(2, '0'); return !at || isNaN(d) ? '' : `${d.getFullYear()}/${two(d.getMonth() + 1)}/${two(d.getDate())}`; }; // the day it was entered, on the reader's calendar
-const period = (n) => { const a = day(since(n)), b = day(since(n + 1)); return n === NOW ? `${a} 起，目前` : a === b ? a : `${a}－${b}`; }; // when version n was in force
+const period = (n) => { const a = day(since(n)), b = day(since(n + 1)); return (n === NOW ? `${a} 起，目前` : a === b ? a : `${a}－${b}`) + (shared(n) ? '' : '（只有 Claude 版）'); }; // when version n was in force
 export const tidy = (s) => [...String(s).normalize('NFC').replace(/[\p{C}\p{Zl}\p{Zp}]/gu, '').replace(/\s+/g, ' ').trim()].slice(0, NAME).join('').trim();
 const pack = (list) => { const b = new TextEncoder().encode(JSON.stringify(list)); let s = ''; for (const c of b) s += String.fromCharCode(c); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
 const unpack = (t) => JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(t.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0))));
@@ -59,8 +59,8 @@ export class Board {
       out.push(...got.map((q) => ({ id: q.name.split('/').pop(), car, v, name: tidy(q.fields.name?.stringValue || '') || '無名', ms: Number(q.fields.ms?.integerValue), at: q.fields.at?.timestampValue || '' }))); if (!all || got.length < TOP) break; const z = got.at(-1); from = [z.fields.ms, { referenceValue: z.name }];
     } return out.filter((r) => r.ms > 0 && !VOID.has(r.id));
   }
-  boards(map, runs) { // old runs as [version, runs], newest first: each run under the last version that counted it, n being its place when that version ended. For this `runs` has to hold everything that counted then, also what still counts today. n is 0 for a run that came in too late, or on numbers older than the list of versions
-    const R = runs.map((r) => { const [a, b] = counted(map, r.car, r.v); return { ...r, a, b, n: 0 }; }), out = new Map(); for (const r of R) { if (r.b === NOW) continue; const end = since(r.b + 1); if (r.b && r.at < end) r.n = 1 + R.filter((q) => q !== r && q.a <= r.b && q.b >= r.b && q.at < end && quick(q, r) < 0).length; if (!out.has(r.b)) out.set(r.b, []); out.get(r.b).push(r); }
+  boards(map, runs, pub) { // pub: these are runs on the shared ranking, where some versions never were. Old runs as [version, runs], newest first: each run under the last version that counted it, n being its place when that version ended. For this `runs` has to hold everything that counted then, also what still counts today. n is 0 for a run that came in too late, or on numbers older than the list of versions
+    const R = runs.map((r) => { let [a, b] = counted(map, r.car, r.v); while (pub && b && !shared(b)) b--; return { ...r, a, b, n: 0 }; }), out = new Map(); for (const r of R) { if (r.b === NOW) continue; const end = since(after(r.b, pub)); if (r.b && r.at < end) r.n = 1 + R.filter((q) => q !== r && q.a <= r.b && q.b >= r.b && q.at < end && quick(q, r) < 0).length; if (!out.has(r.b)) out.set(r.b, []); out.get(r.b).push(r); }
     return [...out].sort((x, y) => y[0] - x[0]).map(([v, L]) => [v, L.sort((x, y) => (x.n || 1e9) - (y.n || 1e9) || quick(x, y))]);
   }
   rank(list, run) { const at = list.findIndex((r) => r.id === run.id); return at >= 0 ? at + 1 : list.filter((r) => r.ms <= run.ms).length + 1; } // past TOP: not on the board
@@ -106,9 +106,9 @@ export class Board {
   say(t) { $('ranksNote').textContent = t; $('ranksNote').hidden = !t; }
 
   drawOld(map, all, mine, none = '這張圖還沒有舊紀錄。') {
-    const world = this.boards(map, all), place = new Map(world.flatMap(([, L]) => L.map((r) => [r.id, r.n]))), car = (r) => [el('i'), el('small', spec(r.car).name)], time = (r) => el('time', fmtTime(r.ms / 1000)), at = (r) => el('small', day(r.at), 'day');
-    const fill = (box, groups, none, cells) => box.replaceChildren(...(groups.length ? groups.flatMap(([v, L]) => [el('li', v ? `${short(v)} 版結束時　${day(since(v + 1))}` : '更早的版本', 'head'), ...L.map((r) => { const li = row(box.id === 'ranksList' && (this.sent(r) || this.G.runs.all.has(r.id)) ? 'new' : '', r.car); li.append(el('b', r.n || '－'), ...cells(r)); return li; })]) : [el('li', none, 'none')]));
-    fill($('ranksList'), world, none, (r) => [el('span', r.name, 'who'), ...car(r), time(r), at(r)]); fill($('ranksMine'), this.boards(map, mine), '這張圖還沒有舊紀錄。', (r) => [time(r), ...car(r), el('em', place.get(r.id) ? `全服第 ${place.get(r.id)} 名` : ''), at(r)]);
+    const world = this.boards(map, all, true), place = new Map(world.flatMap(([, L]) => L.map((r) => [r.id, r.n]))), car = (r) => [el('i'), el('small', spec(r.car).name)], time = (r) => el('time', fmtTime(r.ms / 1000)), at = (r) => el('small', day(r.at), 'day');
+    const fill = (box, groups, none, cells, pub) => box.replaceChildren(...(groups.length ? groups.flatMap(([v, L]) => [el('li', v ? `${short(v)} 版結束時　${day(since(after(v, pub)))}` : '更早的版本', 'head'), ...L.map((r) => { const li = row(box.id === 'ranksList' && (this.sent(r) || this.G.runs.all.has(r.id)) ? 'new' : '', r.car); li.append(el('b', r.n || '－'), ...cells(r)); return li; })]) : [el('li', none, 'none')]));
+    fill($('ranksList'), world, none, (r) => [el('span', r.name, 'who'), ...car(r), time(r), at(r)], true); fill($('ranksMine'), this.boards(map, mine), '這張圖還沒有舊紀錄。', (r) => [time(r), ...car(r), el('em', place.get(r.id) ? `全服第 ${place.get(r.id)} 名` : ''), at(r)]);
   }
 
   draw(list, wait) {
