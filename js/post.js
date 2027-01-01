@@ -101,9 +101,8 @@ export class Post {
           vec4 pp = uPrev * vec4(wp.xyz, 1.); vec2 vel = (uv - (pp.xy / pp.w * .5 + .5)) * mb;
           float l = length(vel); if (pp.w < 0.) vel = vec2(0.); if (l > .055) vel *= .055 / l;
           vel *= c0.a; l = min(l, .055) * c0.a; float cl = length(ca);
-          if (max(l, cl) * uRes.x > .9){ float j = ign(gl_FragCoord.xy) - .5; vec3 a = col, w = vec3(1.); float hue = min(cl * uRes.x * .5, 1.) * 1.7; bool snap = c0.a > .5 && l * uRes.x > 2.5; // whole pixels only, or the edge of something sharp leaks into the blur beside it
-            // blur and colour fringing share the same taps
-            for (int i = 0; i < MBN; i++){ float t = (float(i) + j + .5) / float(MBN) - .5; vec2 q = clamp(uv + (vel + ca * 2.) * t, .001, .999); if (snap) q = (floor(q * uRes) + .5) / uRes; vec4 s = texture2D(tCol, q); vec3 k = vec3(1. + hue * t, 1., 1. - hue * t) * (c0.a > .5 ? smoothstep(.82, .99, s.a) : 1.); a += clamp(s.rgb, 0., 400.) * k; w += k; }
+          if (max(l, cl) * uRes.x > .9){ float j = ign(gl_FragCoord.xy) - .5; vec3 a = col, w = vec3(1.); float hue = min(cl * uRes.x * .5, 1.) * 1.7;  // blur and colour fringing share the same taps
+            for (int i = 0; i < MBN; i++){ float t = (float(i) + j + .5) / float(MBN) - .5; vec2 q = clamp(uv + (vel + ca * 2.) * t, .001, .999); vec4 s = texture2D(tCol, q); vec3 k = vec3(1. + hue * t, 1., 1. - hue * t) * (c0.a > .5 ? smoothstep(.90, .998, s.a) : 1.); a += clamp(s.rgb, 0., 400.) * k; w += k; }
             col = a / w; } }
         float d = uNF.x * uNF.y / (uNF.y - z * (uNF.y - uNF.x));
         if (dof > .0005) { vec4 b = texture2D(tDof, uv); col = mix(col, b.rgb, max(smoothstep(.0008, .0035, abs(coc(d))), b.a)); }

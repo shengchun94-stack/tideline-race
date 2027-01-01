@@ -201,11 +201,11 @@ export class CarBody {
         skE = vec3(0.); skN = vec2(0.);
         if (uSkin.x > .5 && (kd <= 1 || kd == 12)) { // the living skins. uSkin: which one, how much of it at rest, how much in use, how far it has flowed back
           float sk = uSkin.x, rest = uSkin.y, hot = uSkin.z, ph = uSkin.w, w = vO.y - abs(vO.z) * .55, fine = smoothstep(.060, .014, length(fwidth(vec2(vO.x, w)))), rim = pow(1. - ndv, 3.);
-          if (kd == 12) { diffuseColor.rgb = vec3(.01); skE = sk < 1.5 ? vec3(.05, .60, 1.) * (1.6 + 12. * hot) : sk < 2.5 ? mix(vec3(1., .07, .004), vec3(1., .40, .07), hot) * (1.3 + 17. * hot) : vec3(.60, .92, 1.) * (2.4 + 5. * hot); }
+          if (kd == 12) { diffuseColor.rgb = vec3(.01); skE = sk < 1.5 ? vec3(.03, .42, 1.) * (.9 + 4.5 * hot) : sk < 2.5 ? mix(vec3(1., .07, .004), vec3(1., .40, .07), hot) * (1.3 + 17. * hot) : vec3(.60, .92, 1.) * (2.4 + 5. * hot); }
           else if (sk < 1.5) { // a thin sheet of sea water running back over the paint, and the light that comes up through it
             vec2 p = vec2(vO.x * .30 + ph, w * .62), n = texture2D(uNorm, vec2(vO.x * .42 + ph, w * .55)).rg - .5; vec4 m = texture2D(uNoise, vec2(vO.x * .13 + ph * .5, w * .22)); skN = n; p += (m.ra - .5) * .16 + n * .02; float c = pow(1. - min(texture2D(uCell, p).r, texture2D(uCell, p * vec2(1., 1.37) + vec2(vO.x * .11 + ph * .5, .37)).r), 9.) * fine, s = smoothstep(.25, .75, m.r);
-            if (kd == 0) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.004, .060, .105), (.45 + .30 * s) * rest);
-            skE = (vec3(.001, .030, .060) * s + vec3(.03, .48, .86) * c * (.30 + 1.3 * s) * 2.2 + vec3(.04, .50, .80) * rim * .7) * rest * (1. + 2.2 * hot); }
+            if (kd == 0) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.003, .038, .085), (.55 + .25 * s) * rest);
+            skE = (vec3(.000, .008, .020) * s + vec3(.012, .20, .50) * c * (.20 + 1.2 * s) * .62 + vec3(.01, .16, .34) * rim * .40) * rest * (1. + .9 * hot); } // deep and quiet: ripples of light in dark blue, a little clearer in a boost
           else if (sk < 2.5) { // iron in the fire: plates of scale with the melt glowing between them, from the nose and the wheel arches inwards
             vec2 a2 = vec2(min(abs(vO.x - uAx.x), abs(vO.x - uAx.y)), vO.y - .34); float arch = smoothstep(.34, .06, abs(length(a2) - .40)) * smoothstep(.50, .80, abs(vO.z)), Z = max(smoothstep(uAx.z - 1.15, uAx.z, vO.x), arch), n = texture2D(uNoise, vec2(vO.x * .33, w * .5)).r, T = clamp(rest * .36 * Z + hot * (.34 + .58 * Z) + hot * (n - .5) * .5, 0., 1.25);
             vec4 q = texture2D(uCell, vec2(vO.x * .30, w * .60) + (n - .5) * .10); float e = 1. - smoothstep(.015, .07 + .20 * T, q.r), pulse = .72 + .28 * sin(uTime * (1.6 + 2.4 * q.g) + q.g * 40.); e = mix(.22, e, fine);
